@@ -1515,7 +1515,7 @@ requires-dist = [
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.6" },
     { name = "scipy", specifier = ">=1.11" },
     { name = "seaborn", marker = "extra == 'notebook'", specifier = ">=0.13" },
-    { name = "stim", specifier = ">=1.13" },
+    { name = "stim", specifier = ">=1.15" },
 ]
 provides-extras = ["dev", "notebook"]
 

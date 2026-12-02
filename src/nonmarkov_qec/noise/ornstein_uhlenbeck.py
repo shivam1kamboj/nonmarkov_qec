@@ -107,3 +107,23 @@ class OUProcess:
             out[:, i + 1] = decay * out[:, i] + noise_std * xi[:, i]
 
         return out
+
+    def autocovariance(self, lags: NDArray[np.float64] | float) -> NDArray[np.float64]:
+        """Stationary autocovariance C(lag) = sigma^2 * exp(-|lag| / tau_c).
+
+        Closed form for the stationary OU process (Gillespie 1996, Eq. 1.12;
+        docs/noise_model.md). Added in v2 for the correlation-aware decoder's
+        prior (docs/v2_design_note.md section 3.1); v1 sampling is unchanged.
+
+        Parameters
+        ----------
+        lags
+            Time lags, same units as tau_c (scalar or array of any shape).
+
+        Returns
+        -------
+        ndarray
+            Same shape as ``np.asarray(lags)``.
+        """
+        lag = np.abs(np.asarray(lags, dtype=np.float64))
+        return np.asarray(self.sigma**2 * np.exp(-lag / self.tau_c), dtype=np.float64)

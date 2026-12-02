@@ -225,3 +225,26 @@ class SumOfOUProcess:
             )
 
         return out
+
+    def autocovariance(self, lags: NDArray[np.float64] | float) -> NDArray[np.float64]:
+        """Stationary autocovariance C(lag) = sum_j sigma_j^2 exp(-|lag| / tau_j).
+
+        Sum of the component OU autocovariances, by independence of the
+        components (docs/sum_of_ou.md, "Analytic spectrum"). Added in v2 for
+        the correlation-aware decoder's prior (docs/v2_design_note.md 3.1).
+
+        Parameters
+        ----------
+        lags
+            Time lags, same units as tau_min / tau_max (scalar or array).
+
+        Returns
+        -------
+        ndarray
+            Same shape as ``np.asarray(lags)``.
+        """
+        lag = np.abs(np.asarray(lags, dtype=np.float64))
+        out = np.zeros_like(lag)
+        for tau_j, sigma_j in zip(self.taus, self.sigmas, strict=True):
+            out = out + sigma_j**2 * np.exp(-lag / tau_j)
+        return out
