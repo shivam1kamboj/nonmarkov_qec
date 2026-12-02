@@ -31,3 +31,22 @@ _None._
 | 2026-12-01 | §2 context | — | Done | Quotes + discrepancies posted in chat. HEAD at handoff `d5877f4` (CLAUDE.md says `a2fbf15`); untracked `Claude outputs/` left alone; `.venv` is Python 3.12.13 (CLAUDE.md says 3.13); stim 1.16.0, pymatching 2.4.0. |
 | 2026-12-01 | P0 baseline | `d5877f4` | Green | `uv sync --all-extras`; ruff clean; mypy clean (17 files); pytest 74 passed (5.7 s). Timing: one d=5 `run_point` (OU τ_c=10, p_0=3.3e-3, shots=4000, n_traj=150) = **0.80 s** wall. 10 cores (4 performance). |
 | 2026-12-01 | P1 spikes | — | Done | (i) Per-shot matching rebuild at d=5 via `Matching.from_check_matrix`: 0.03 ms; DEM build 0.3 ms; single decode 2 µs. (ii) `stim.Circuit.explain_detector_error_model_errors` exposes `noise_tag` → exact site→edge map via tagged analysis circuits. (iii) pymatching 2.4.0 exposes `enable_correlations` on `from_detector_error_model` / `decode_batch` (D3 feasible; 2.3 µs/shot at d=5). |
+| 2026-12-01 | P1 lit check | — | Done | Literature verification (subagent), report in `scratch/lit_check.md` (gitignored). Key facts: Kam et al. correlations are **event-based** (pairwise / streaky), not rate modulation; their detrimental classes are syndrome-qubit and two-qubit-gate streaks; they test no correlation-aware decoder. PyMatching `enable_correlations` arrived in 2.3.0 (static DEM hyperedges only). Closest D2 antecedents: Huo & Li 2017 (GP), Nayak et al. 2026 (EM latent density); Aitchison et al. 2026 did oracle-vs-blind at matched mean. Gap is narrow: spectrum-informed **within-shot** smoother. |
+| 2026-12-01 | P1 design note r1 | `4a74f41` | Committed | Draft for the verifier gate. |
+| 2026-12-01 | P1 verifier gate | — | APPROVE WITH REQUIRED CHANGES | Independent verifier (fresh context), report in `scratch/verifier_design_note_review.md`. 0 blocking, 9 required, 9 suggestions. Resolutions in the table below; r2 committed next. |
+
+### Verifier gate: resolution of required changes (r2)
+
+| # | Finding | Resolution in r2 |
+|---|---|---|
+| 1 | ZZ-after-CX is graphlike, so D3 ≡ D0 (0/20,000 differences) | Confirmed analytically: CX·(I⊗Z)·CX = Z⊗Z, so `Z_cZ_t` after the CX equals `Z_t` before it. A2 is redefined as coupler-driven, **rate-correlated** two-qubit dephasing: two `Z_ERROR` sites per CX on the coupler row. D3 is dropped (no pymatching floor change), and a test asserts there are no hyperedges. |
+| 2 | Clip-to-zero removes edges, which breaks V-c/V-d | Locked ε=1e-12 floor on edge probabilities for D1 and D2. `test_clip_policy` added. |
+| 3 | V-d "exact" across two graph paths is fragile | D1 and D2 now share the `SiteEdgeMap` path, so V-d is exact by construction. The DEM-route comparison (V-c) asserts weights at rtol 1e-9 plus ≥ 99.9% prediction agreement. |
+| 4 | E1–E3 were undefined | Experiment table added to §2. |
+| 5 | Final MX data measurements were missing from the site table | All `MEASUREMENT_GATES` targets are now sites (α=0 except ancilla MR under A1). |
+| 6 | C1 NaN loophole (never-crossing curves) | Locked mechanical grid extension (+3 geometric points, once) and `p_th < p_min` recording. Pilot re-run and escalation rule added. |
+| 7 | C3 ill-conditioned | Evaluable requires denominator ≥ 4 se. Decision is the paired numerator test with Holm correction. R CI is reported as effect size. FAIL is split into NULL / PARTIAL. |
+| 8 | Matched-marginal test was only statistical | `test_site_template_arm_independent` added (byte-identical template across arms, exact autocovariance(0) = σ²). |
+| 9 | stim floor | `stim>=1.15` at P2. |
+
+Suggestions adopted: edge-level LMMSE observation model; restated uniform-shift reasoning; Δp_th CI for C1(b) and a ρ-matched white comparator; sign-test fallback for sparse points; sparse G·y; E3 cut order; integer spawn keys and separate pilot seed; E4(ii) failure halts production; V-b chain length; `DeviceCalibration.from_series`.

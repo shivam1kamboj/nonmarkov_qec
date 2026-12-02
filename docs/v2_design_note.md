@@ -1,6 +1,6 @@
 # `nonmarkov_qec` v2 — design note: detrimental correlated placements and a correlation-aware decoder
 
-**Status:** DRAFT. Gate: independent verifier review (`DESIGN_NOTE_GATE = auto`). Approval is recorded in `docs/v2_run_log.md`.
+**Status:** APPROVED WITH REQUIRED CHANGES by the independent verifier (`DESIGN_NOTE_GATE = auto`). Revision r2 makes all nine required changes. The review and resolution table are in `docs/v2_run_log.md`.
 **Discipline:** design-note-first. No implementation code lands before this note is committed and approved.
 **Suite position:** library 3 of 3 (`nonmarkov_qec` v1 → `coherr_bench` → `nonmarkov_qec` v2). It follows the 8-section template of `coherr_bench/docs/design_note.md`.
 **Backward compatibility (hard requirement):** with every new placement off and the blind decoder selected, v2 reproduces v1 **bit-identically for the same seed**. No v1 signature or default changes.
@@ -31,7 +31,7 @@
 | $A$ | Site→edge incidence matrix of the matching graph. $A_{es}=1$ if site $s$'s fault, after decomposition, contains matching edge $e$. | — |
 | $p_e$, $w_e$ | Matching-edge probability (an XOR combination of its sites) and its MWPM weight $\ln[(1-p_e)/p_e]$. | prob., — |
 | $y_s$, $\hat p_s$ | Per-shot evidence for site $s$, and D2's posterior-mean estimate of $p_s$. | —, prob. |
-| D0 / D1 / D2 / D3 | The four decoders: blind (v1), oracle, correlation-aware, and static correlated matching. | — |
+| D0 / D1 / D2 | The three decoders: blind (v1), oracle, and correlation-aware. A fourth, static correlated matching (D3), was considered and dropped (§3.4). | — |
 | $p_L$, $p_\text{th}$ | Logical error rate under the noise *process*, $\mathbb E_X[p_L(X)]$; and the $d=3/d=5$ crossing threshold. | prob. |
 | $R$ | Recovery fraction $(p_L^{D0}-p_L^{D2})/(p_L^{D0}-p_L^{D1})$. | — |
 | $\Lambda$ | Sub-threshold suppression $p_L(d{=}3)/p_L(d{=}5)$ at a fixed $p_0$. | — |
@@ -49,14 +49,14 @@
 **What v2 adds.** Three composable placements. The v1 gate-dephasing placement stays on in every v2 configuration and remains the default.
 
 - **A1 — readout modulation.** The `MR` flip probability tracks the ancilla's own trajectory: $p_\text{meas}(k) = \mathrm{clip}(p_{\text{meas},0} + \alpha_m X_q(k), 0, 1)$. Ancilla dephasing during the round is *already* modulated by the v1 path (F1). A second ancilla-dephasing channel would double-count it, so v2 adds none.
-- **A2 — correlated two-qubit errors.** After every CX on pair $(a,b)$, apply `CORRELATED_ERROR(p_2q(k)) Z_a Z_b`. $p_{2q}(k)$ is driven by a **per-coupler** trajectory $X_e(k)$, a separate row of the noise field. That row is shared by every use of the same pair across rounds (it is a property of the physical coupler).
+- **A2 — coupler-driven two-qubit-gate dephasing.** After every CX on pair $(a,b)$, apply `Z_ERROR(p_2q(k))` to **both** $a$ and $b$, as two sites with a common rate. $p_{2q}(k)$ is driven by a **per-coupler** trajectory $X_e(k)$, a separate row of the noise field. That row is shared by every use of the same pair across rounds (it is a property of the physical coupler). So the two qubits of a gate have *rate-correlated* errors, and the gate's errors are correlated in time through its coupler. (An event-correlated `Z_a Z_b` was considered and rejected; §3.2 explains why.)
 - **A3 — spatial common mode.** Every row is $X_r(k) = \sqrt\rho\,X_c(k) + \sqrt{1-\rho}\,X^\text{ind}_r(k)$. $X_c$ is one shared process of the same type as the independent parts. The white arm mixes white components.
 
 **Expected physics, stated before any data (falsifiable).**
 
 1. *Event correlation under rate modulation is weak.* For one row, two fault indicators at moments $k, k'$ have $\mathrm{Cov}/p_b^2 = m^2 c(|k-k'|) \le m^2 = 0.25$. So A1 and A2 at $\rho=0$ do **not** produce long error streaks. Doubly stochastic Pauli noise at $m=0.5$ stays nearly independent at the level of events. This is the key modelling difference from Kam et al. (§8). They correlate error **events**: a "streak" maximally mixes a syndrome qubit or a CNOT pair for $t$ consecutive rounds, with probability $\propto t^{-n}$. That is maximal event correlation, and it is detrimental on syndrome qubits and two-qubit gates. Here the same *locations* are correlated through a **rate**, at bounded event correlation. Prediction: at $\rho=0$, A1+A2 shift the threshold little, if at all. C1 is therefore a genuine test of whether Kam et al.'s detrimental *locations* stay detrimental under rate modulation. It is **not** a re-run of their noise model. A null here does not contradict them; it shows the harm needs event-level streaks.
-2. *Common-mode quasi-static noise has a convexity tax no decoder can recover.* At $\rho=1$ and $\tau_c \gg n_\text{mom}$, every site in a shot shares one rate $p_0(1+mZ)$, $Z\sim\mathcal N(0,1)$. In the low-$p$ regime $p_L \propto p^{t_d}$ with $t_d=(d+1)/2$. Then $p_L \to p_L\cdot\mathbb E[(1+mZ)^{t_d}]$: a factor $1+m^2 = 1.25$ at $d=3$ and $1+3m^2 = 1.75$ at $d=5$. The predicted asymptotic $\Lambda$ ratio is $\Lambda_\text{corr}/\Lambda_\text{white} \to (1+m^2)/(1+3m^2) = 0.714$. That is an upper bound on the effect: near threshold the effective exponents are smaller. The threshold should therefore drop at large $\tau_c$ and $\rho\to1$. But a *uniform* rate shift changes every MWPM weight by the same additive constant, and MWPM is nearly invariant to that. So D1 should gain little over D0 and $R$ may be ill-conditioned there. The degradation would be mostly a convexity tax, not a decoder failure.
-3. *What one shot can teach a decoder.* A $d=5$ shot near threshold contains about $|\mathcal S|\,p_0 \approx 4$–5 faults over about 1.5k sites, roughly 0.1–0.2 faults per row. Per-row posteriors barely move. The common mode is the only component that one shot estimates with useful precision. This is a stated ceiling on D2 under the leakage rule (§3.6): recovery is expected to be small. A null C3 is a legitimate outcome.
+2. *Common-mode quasi-static noise has a convexity tax no decoder can recover.* At $\rho=1$ and $\tau_c \gg n_\text{mom}$, every site in a shot shares one rate $p_0(1+mZ)$, $Z\sim\mathcal N(0,1)$. In the low-$p$ regime $p_L \propto p^{t_d}$ with $t_d=(d+1)/2$. Then $p_L \to p_L\cdot\mathbb E[(1+mZ)^{t_d}]$: a factor $1+m^2 = 1.25$ at $d=3$ and $1+3m^2 = 1.75$ at $d=5$. The predicted asymptotic $\Lambda$ ratio is $\Lambda_\text{corr}/\Lambda_\text{white} \to (1+m^2)/(1+3m^2) = 0.714$. That is an upper bound on the effect: near threshold the effective exponents are smaller. The threshold should therefore drop at large $\tau_c$ and $\rho\to1$. But a *uniform* rate shift changes every MWPM weight by the same additive constant, and MWPM is nearly invariant to that. So D1 should gain little over D0 and $R$ may be ill-conditioned there. The degradation would be mostly a convexity tax, not a decoder failure. Precisely: a common rate factor $\lambda$ adds the *same constant* $-\ln\lambda$ to every edge weight ($w_e\approx-\ln p_e$). That is not a symmetry of MWPM, which is invariant under multiplying all weights, not under adding to each one: it shifts preference between corrections with different edge counts. The competing near-minimal corrections that decide a logical failure differ by few edges, so the effect is *expected* to be small. It is an expectation, measured as the D1−D0 gap, not a theorem.
+3. *What one shot can teach a decoder.* A $d=5$ shot near threshold contains about $|\mathcal S|\,p_0 \approx 4$–5 faults over about 2k sites, roughly 0.1–0.2 faults per row. Per-row posteriors barely move. The common mode is the only component that one shot estimates with useful precision. This is a stated ceiling on D2 under the leakage rule (§3.6): recovery is expected to be small. A null C3 is a legitimate outcome.
 
 ---
 
@@ -64,13 +64,30 @@
 
 Every claim is falsifiable, and its criterion is locked here **before any production run**. "Grid point" means one (configuration, arm, $d$, $p_0$) cell. Statistics are computed over trajectories (the Layer-2 units). Each trajectory's rate already folds in Layer-1 shot noise.
 
+### Experiments
+
+| ID | Question | Configurations × arms | Measured | Claims |
+|---|---|---|---|---|
+| **E1** | Does matched-marginal correlation degrade the D0 threshold? | A12, A123-ρ0.5, A123-ρ1.0 × {white, τ_c ∈ {0.2, 2, 20, 200}} × d∈{3,5} × 9-point $p_0$ grid | $p_\text{th}^{D0}$ per arm | C1 |
+| **E2** | How much does each decoder recover? | same cells as E1 (paired: one syndrome set, all decoders) | $p_L$, $p_\text{th}$ per decoder; $R$ per point | C2, C3, C4 |
+| **E3** | Sub-threshold suppression | each configuration incl. V1 × all arms × d∈{3,5} at $p_0^\Lambda$ | $\Lambda$ per decoder; $R$ at $p_0^\Lambda$ | C2, C3 |
+| **E4** | Regression and limits | V1 × all arms × d∈{3,5} × v1 $p_0$ grid; plus the bit-identity unit test | $p_\text{th}$ vs v1 table; D2 vs D0 | E4, C4 |
+
+E1 and E2 are the same production run analysed two ways.
+
+**Comparator for $\rho>0$:** the white arm of the *same* configuration, i.e. a ρ-matched white arm whose common mode is white. C1 therefore isolates temporal memory at fixed spatial structure.
+
 ### C1 — Reproduction of degradation (D0)
 
 For each correlated configuration (A12, A123-ρ0.5, A123-ρ1.0; see §2.5), with the blind decoder D0:
 
-- **PASS** if (a) at $\tau_c = 200$ the OU threshold's 95% CI lies **entirely below** the white threshold's 95% CI (non-overlapping), **and** (b) at $\tau_c = 0.2$ the OU and white 95% CIs overlap (return to white).
-- **FAIL** if both crossings are bracketed and (a) or (b) does not hold.
-- **INCONCLUSIVE** if any crossing needed is unbracketed (NaN), or fewer than 90% of bootstrap resamples produce a crossing.
+- **PASS** if both of these hold:
+  - **(a)** at $\tau_c = 200$, the OU threshold's 95% CI lies **entirely below** the white threshold's 95% CI (non-overlapping);
+  - **(b)** at $\tau_c = 0.2$, the 95% CI of $\Delta p_\text{th}$ includes 0 (return to white).
+- **FAIL** if both crossings are resolved and (a) or (b) does not hold.
+- **INCONCLUSIVE** if fewer than 90% of bootstrap resamples produce a crossing in a needed arm after the extension rule below.
+
+**Unbracketed crossings (locked rule).** If an arm's $g(p_0)=p_L^{d=5}-p_L^{d=3}$ is **positive at every grid point**, the curves never cross: d=5 is worse everywhere, as when no threshold exists (Kam et al.). The grid is then extended **once, mechanically**, by 3 points continuing the same geometric ratio below the lowest point. If $g$ is still positive everywhere, the arm records $p_\text{th} < p_\text{min}$ (the extended minimum). For criterion (a) this counts as "entirely below white" if $p_\text{min}$ is below the white CI's lower bound. The mirror case ($g<0$ everywhere) extends upward and records $p_\text{th} > p_\text{max}$. A pilot that fails to bracket the white threshold re-runs once on `geomspace(5e-4, 1.2e-2, 12)`; if that also fails, it is escalated.
 - Reported scale $\tau^\star$: the smallest grid $\tau_c$ at which non-overlap holds.
 - Secondary (reported, not a verdict): the 95% CI of $\Delta p_\text{th} = p_\text{th}^\text{OU}-p_\text{th}^\text{white}$ from independent bootstrap samples.
 - The **headline C1 verdict** is the A12 configuration (the prompt's "A1/A2" claim). The A3 verdicts are reported alongside it.
@@ -78,6 +95,8 @@ For each correlated configuration (A12, A123-ρ0.5, A123-ρ1.0; see §2.5), with
 ### C2 — Bracket $p_L^{D1} \le p_L^{D2} \le p_L^{D0}$
 
 At every grid point of E1–E3, run two one-sided paired tests on per-trajectory rates. Let $\bar\delta$ be the mean paired difference and $\mathrm{se}$ its standard error over trajectories. A **violation** is $\bar\delta(D1-D2) > 4\,\mathrm{se}$ or $\bar\delta(D2-D0) > 4\,\mathrm{se}$. The 4σ one-sided threshold ($p \approx 3\times10^{-5}$) keeps the family-wise false-alarm rate at about 3% over roughly 1000 tests.
+
+At sparse points, where fewer than 10 trajectories have a nonzero paired difference, the z-test is unreliable. Those comparisons use an exact one-sided binomial sign test at $\alpha=3\times10^{-5}$ on the pooled per-shot disagreements instead, and are labelled as such.
 
 - **PASS:** zero violations.
 - **FAIL:** any violation. Every violation is listed.
@@ -90,11 +109,12 @@ $R = (\bar p^{D0}-\bar p^{D2})/(\bar p^{D0}-\bar p^{D1})$. The 95% CI comes from
 
 - **Primary evaluation points:** $d=5$ at (i) the grid point with multiplier 1.0 (§2.5, nearest the white-D0 threshold) and (ii) the E3 point $p_0^\Lambda$.
 - **Correlated regime:** {A12, A123-ρ0.5, A123-ρ1.0} × $\tau_c \in \{20, 200\}$.
-- A primary point is **evaluable** if the denominator's paired CI, $\bar\delta(D0-D1)$, excludes zero.
-- **PASS:** every evaluable primary point in the correlated regime has an $R$ CI lower bound $>0$.
-- **FAIL:** any evaluable primary point has an $R$ CI lower bound $\le 0$.
+- A primary point is **evaluable** if the recoverable gap is resolved: $\bar\delta(D0-D1) \ge 4\,\mathrm{se}$. This keeps $R$'s denominator well conditioned.
+- **The test of $R>0$** is the paired numerator test: one-sided z-test of $\bar\delta(D0-D2)>0$ at each evaluable primary point, with Holm–Bonferroni correction across all of them at family $\alpha=0.05$.
+- **PASS:** every evaluable primary point is significant after Holm.
+- **FAIL:** otherwise, sub-labelled **NULL** (no point significant) or **PARTIAL** (some significant), with the points listed.
 - **INCONCLUSIVE:** no evaluable point.
-- The $\tau_c$ dependence of $R$ is reported per configuration.
+- $R$ and its paired-bootstrap CI are reported as the **effect size** at every point, alongside its $\tau_c$ dependence per configuration. They are not the decision statistic.
 
 ### C4 — No harm
 
@@ -108,7 +128,7 @@ In every arm of the V1 configuration, and in the white and $\tau_c=0.2$ arms of 
 ### E4 — Regression (reported alongside C1–C4)
 
 - **(i)** Unit test: with the default placement and D0, `run_point_v2` returns the same `rate` and `stderr` as v1 `run_point`, **bit-identically**, for the same seed (white and OU).
-- **(ii)** Production: V1-configuration D0 thresholds on the v1 grid, with fresh seeds. For white, $\tau_c=0.2$ and $\tau_c=200$, each 95% CI must overlap the corresponding v1 `docs/results.md` §6 CI: white $[3.24,3.48]$, 0.20 $[3.10,3.29]$, 200 $[3.20,3.46]$ ×10⁻³.
+- **(ii)** Production: V1-configuration D0 thresholds on the v1 grid, with fresh seeds. For white, $\tau_c=0.2$ and $\tau_c=200$, each 95% CI must overlap the corresponding v1 `docs/results.md` §6 CI: white $[3.24,3.48]$, 0.20 $[3.10,3.29]$, 200 $[3.20,3.46]$ ×10⁻³. **E4(ii) runs first. A failure halts production**, is logged under FLAGS and investigated, and is escalated if it can't be explained.
 - **(iii)** Under V1, D2 ≈ D0 (C4).
 - **(iv)** As $\tau_c\to0$ ($\tau_c = 0.2$), every decoder's threshold overlaps its white-arm value.
 
@@ -122,15 +142,15 @@ In every arm of the V1 configuration, and in the white and $\tau_c=0.2$ arms of 
 | $p_0$ grid, V1 | the v1 grid `[2.0, 2.6, 3.2, 3.8, 4.4, 5.2, 6.2]×10⁻³` (direct comparison with v1) |
 | $p_0$ grid, A-configs | 9 points, $\hat p_\text{th}^\text{white}(\text{config})\times$ `geomspace(0.55, 1.45, 9)` (multiplier 1.0 is the 5th point) |
 | E3 point | $p_0^\Lambda = 0.5\,\hat p_\text{th}^\text{white}(\text{config})$. V1 uses $1.7\times10^{-3}$, about half the v1 threshold. |
-| Decoders | D0, D1, D2 everywhere; D3 in A2 configurations (A12, A123-*) |
+| Decoders | D0, D1, D2 everywhere. D3 is dropped (§3.4): every v2 placement is graphlike, so correlated matching equals D0. |
 | Budgets (E1/E2/E4) | shots = 4000; $N_\text{traj}$ = 150 (OU) / 100 (white) |
 | Budgets (E3) | shots = 20000; $N_\text{traj}$ = 200 (OU) / 100 (white) |
 | Threshold estimator | `crossing_threshold` (v1, unchanged): `n_boot=4000`, `ci=0.95` |
-| Seeds | base `20261201`; per point `SeedSequence(base, spawn_key=(cfg, arm, d, i_p0))`; bootstrap seeds derived the same way |
+| Seeds | Production base `20261201`. Per point: `SeedSequence(base, spawn_key=(exp, cfg, arm, d, i_p0))`, all integers (exp: 1=E1/E2, 3=E3, 4=E4). Bootstrap seeds: the same with a trailing key 99. Pilot uses a separate base, `20261130`. |
 
 **Pilot rule (anti-p-hacking).** $\hat p_\text{th}^\text{white}(\text{config})$ comes from a pilot that runs **white arms only, D0 only**: $p_0 \in$ `geomspace(1e-3, 6e-3, 8)`, shots = 2000, $N_\text{traj}$ = 40. The result is rounded to 2 significant figures and appended to the run log before any production run. No OU-arm data informs any grid choice. The pilot also times one OU point per configuration with the full decoder ladder, for compute sizing only. Its rates are discarded.
 
-**Compute rule.** The production wall-clock projection must be ≤ `PROD_COMPUTE_BUDGET` (8 h) on 8 worker processes. If it is over, reduce in this order: OU $N_\text{traj}$ 150 → 100, white 100 → 60, then shots 4000 → 2000. Never go lower than that. Every cut is recorded in the run log and the CIs widen honestly. $m$, $\rho$, $\tau_c$ and the multipliers are **never** changed after this note is approved.
+**Compute rule.** The production wall-clock projection must be ≤ `PROD_COMPUTE_BUDGET` (8 h) on 8 worker processes. If it is over, reduce in this order: OU $N_\text{traj}$ 150 → 100, white 100 → 60, then shots 4000 → 2000. Never go lower than that. E3 cuts follow the same order, from 20000 shots / 200 trajectories down to 10000 / 100. Every cut is recorded in the run log and the CIs widen honestly. $m$, $\rho$, $\tau_c$ and the multipliers are **never** changed after this note is approved.
 
 ### 2.6 Analytic validations (unit tests; §6 has the full table)
 
@@ -171,8 +191,10 @@ The bare circuit is flattened and traversed once (the v1 template approach). It 
 | Kind | Where | Row | $p_b(s)$ | $\alpha_s$ | Stim instruction |
 |---|---|---|---|---|---|
 | `dephasing` (v1) | after each gate in `DATA_GATES`, per qubit target, at moment $k$ | $q$ | $p_0$ | $m p_0/\sigma$ | `Z_ERROR(p) q` |
-| `measurement` | each `MR` target at moment $k$ | $q$ | $p_{\text{meas},0}$ | $m p_{\text{meas},0}/\sigma$ if A1, else 0 | `MR(p) q` (one target per instruction when A1 is on) |
-| `two_qubit` (A2) | after each CX pair $(a,b)$ at moment $k$ | $n_q+e(a,b)$ | $p_{2q,0}$ | $m p_{2q,0}/\sigma$ | `CORRELATED_ERROR(p) Z a Z b` |
+| `measurement` | **every** target of every `MEASUREMENT_GATES` instruction: the ancilla `MR` *and* the final data `MX` (9 at $d=3$, 25 at $d=5$, v1 noise sites) | $q$ | $p_{\text{meas},0}$ | $m p_{\text{meas},0}/\sigma$ **only** for ancilla `MR` with A1 on; else 0 | `MR(p) q` / `MX(p) q` (split per target only when A1 is on) |
+| `two_qubit` (A2) | after each CX pair $(a,b)$ at moment $k$, one site per qubit | $n_q+e(a,b)$ | $p_{2q,0}$ | $m p_{2q,0}/\sigma$ | `Z_ERROR(p) a` and `Z_ERROR(p) b` (same $p$) |
+
+Sites whose fault flips no detector and no observable get an empty column in $A$ and are dropped from D2's model. Example: Z on a Z-check ancilla, which is in a Z eigenstate.
 
 For every site, $p_s = \mathrm{clip}(p_b(s)+\alpha_s X_{r(s)}(k_s),0,1)$.
 
@@ -180,7 +202,12 @@ For every site, $p_s = \mathrm{clip}(p_b(s)+\alpha_s X_{r(s)}(k_s),0,1)$.
 
 **Bit-identity.** With only `dephasing` on, the v2 template emits *the same circuit text* as v1 `compile_injection_template`/`inject_from_template`: `MR({p_meas!r}) targets` on one line, same instruction order. That is asserted with a string-equality test. A1's per-target `MR` split only happens when A1 is on.
 
-**Why ZZ for A2.** `Z_a Z_b` is the minimal correlated two-qubit Pauli consistent with v1's pure-dephasing model. It keeps the X-memory structure intact: the Z-type detectors stay silent and only X-type checks see it. Physically it is a common phase kick on both qubits from one fluctuator coupled to the gate (for example a coupler TLS). A fully twirled two-qubit channel (`PAULI_CHANNEL_2`) is a direct extension and is out of v2 scope. The ZZ fault on an X-check CX hits the ancilla (flipping its readout) and one data qubit, a 3–4-detector hyperedge that `decompose_errors=True` splits. That is why D3 (correlated matching) is relevant to A2.
+**Why A2 is rate-correlated, not event-correlated (verifier finding 1).** An event-correlated `Z_a Z_b` after a CX is *degenerate* in this model:
+- Since $\mathrm{CX}\,(I\otimes Z)\,\mathrm{CX} = Z\otimes Z$, a $Z_cZ_t$ fault after the CX equals a single $Z_t$ *before* it.
+- On an X-check CX (ancilla → data), that is one data-qubit Z: an existing graphlike edge.
+- On a Z-check CX (data → ancilla), it is a Z on a Z-eigenstate ancilla: a no-op.
+
+The verifier confirmed it empirically: the V1+ZZ DEM has exactly V1's symptom sets, and `enable_correlations` changed 0 of 20,000 predictions at d=3 and d=5. Every *pure-Z* two-qubit channel reduces this way. So A2's physical content is the **coupler-shared fluctuating rate**: both qubits of a gate dephase at a common, temporally correlated rate set by the coupler's own fluctuator (for example a coupler TLS). A2 is therefore two single-qubit `Z_ERROR` sites per CX on the coupler row. Under X-memory, the ancilla site's Z on an X-check flips its readout (a timelike edge); the data site's Z is a data error. That correlates measurement-type and data-type errors through the coupler. A fully twirled two-qubit channel (`PAULI_CHANNEL_2` / depolarizing, Kam et al.'s Class 2) would add Y-type hyperedges across the X/Z graphs. That is out of v2 scope; it would make D3 non-trivial and is named as future work.
 
 **Base rates.** $p_{\text{meas},0} = p_{2q,0} = p_0$, so the threshold stays a single-parameter crossing in $p_0$ (v1 already used $p_\text{meas}=p_0$). A2 adds noise, so A-configuration thresholds sit below V1's. The comparison is still white vs. OU *within* a configuration.
 
@@ -198,41 +225,48 @@ For every site, $p_s = \mathrm{clip}(p_b(s)+\alpha_s X_{r(s)}(k_s),0,1)$.
 2. **Linear map + clip.** At $m=0.5$, about 2.3% of sites clip at 0 (v1 `noise_injection.md`). D2's moment model ignores the clip; the bias is $O(\text{clip fraction})$.
 3. **Moment granularity** (v1 assumption 4).
 4. **D2 is the best *linear* estimator.** If the evidence $y_s$ were the true fault indicator, the estimator in §3.5 would be the *exact* LMMSE estimate of $p$ given $y$, with no Gaussianity assumption, because $\mathbb E[y_s|p]=p_s$, $\mathrm{Var}(y_s|p)=p_s(1-p_s)$, and faults are conditionally independent. In practice $y$ is a *proxy*: the first-pass MWPM correction, which equals the true faults only up to stabilizers and decoder errors.
-5. **D1 is not maximum-likelihood.** It is MWPM with the true per-site priors; hyperedges are decomposed and correlations between components ignored. So it is not a strict upper bound, which is why C2 is an empirical claim.
+5. **D1 is not maximum-likelihood.** It is MWPM with the true per-site priors, which is not maximum-likelihood decoding (degenerate error classes are not summed). So it is not a strict upper bound, which is why C2 is an empirical claim.
 
 ### 3.4 The decoder ladder
 
 For each trajectory: inject → sample `shots` syndromes once → decode with every requested decoder.
 
 - **D0, blind (v1):** `matching_from_circuit` on the constant-$p_0$ circuit (zero field), built once per point. Identical to v1.
-- **D1, oracle:** `matching_from_circuit(noisy_i)` per trajectory, from the realized circuit's DEM. Not physical: it knows the trajectory.
+- **D1, oracle:** MWPM with the realized trajectory's exact per-site probabilities $p_s$, per trajectory. It is assembled through the `SiteEdgeMap` (§3.5 steps 1–2), which test V-c validates edge-for-edge against the realized noisy circuit's own DEM, `matching_from_circuit(noisy_i)`. Not physical: it knows the trajectory.
+  - **Clip policy (locked; verifier findings 2–3).** At $m=0.5$, a modulated site clips to $p_s=0$ with probability about 2.3%. 117 of 361 $d=5$ edges rest on a single modulated site, so about 2.7 edges per trajectory would vanish from a DEM-built graph and get infinite weight in D2. For both D1 and D2, edge probabilities are floored at $p_e \ge \varepsilon = 10^{-12}$ (weight ≈ 27.6, effectively forbidden but still connected).
+  - Building D1 and D2 through the same code path makes V-d an identity of code paths, not a comparison across two graph constructions. PyMatching normalizes weights to integers relative to the graph's maximum weight, so tiny float differences between two paths could flip rare predictions.
 - **D2, correlation-aware (the deliverable):** §3.5. Uses only the known statistics and each shot's own syndrome.
-- **D3, static correlated matching:** `pymatching.Matching.from_detector_error_model(dem_const, enable_correlations=True)`, decoded with `enable_correlations=True`. This API is present in the installed pymatching 2.4.0 (verified). The dependency floor is raised to the release that introduced it (§8). D3 addresses A2's hyperedge structure only, not temporal correlation; it runs in A2 configurations.
+- **D3, static correlated matching: dropped.** `enable_correlations` exists in pymatching ≥ 2.3.0, but it uses only static hyperedge correlations encoded in the DEM. Every v2 placement is graphlike in the X-memory DEM (see "Why A2 …" in §3.2), so D3 is *identical* to D0: the verifier found 0/20,000 differing predictions. A test asserts that the V1 and A12 DEMs contain no hyperedge, which documents the reason. No pymatching floor change is needed for D3.
 
 ### 3.5 D2 algorithm
 
 Precomputed once per point (d, configuration, arm, $p_0$), from known quantities only:
 
-1. **Site→edge map $A$.** Build an *analysis circuit*: the same instructions as the injected circuit, each site's instruction tagged with its site index (`Z_ERROR[s123](p)`; stim ≥ 1.15 noise tags). Use it with $p_s=p_b(s)$ and call `explain_detector_error_model_errors(reduce_to_one_representative_error=False)`. Each DEM error maps to its contributing sites through `noise_tag`, and to its decomposed components (matching edges). The analysis circuit is **never** sampled; the sampled circuit is untagged, which keeps D0 bit-identical. Also record $n_\text{comp}(s)$, the number of edge components of $s$'s fault.
+1. **Site→edge map $A$.** Build an *analysis circuit*: the same instructions as the injected circuit, each site's instruction tagged with its site index (`Z_ERROR[s123](p)`; stim ≥ 1.15 noise tags). Use it with $p_s=p_b(s)$ and call `explain_detector_error_model_errors(reduce_to_one_representative_error=False)`. Each DEM error maps to its contributing sites through `noise_tag`, and to its decomposed components (matching edges). The analysis circuit is **never** sampled; the sampled circuit is untagged, which keeps D0 bit-identical. Every v2 site's fault is graphlike, so each site maps to at most one edge. A site that maps to none is dropped.
 2. **Edge probabilities from site probabilities.** Stim merges identical-symptom faults with the XOR rule, and pymatching merges parallel edges with the same independent-combination rule (verified by test V-c). So
    $$p_e = \tfrac12\Big[1-\prod_s (1-2p_s)^{A_{es}}\Big],\qquad w_e=\ln\frac{1-p_e}{p_e}.$$
    This is computed for a whole batch at once as $\exp(A\,\log(1-2P))$.
-3. **Prior moments:** $\bar p_s=p_b(s)$ and $C_p[s,s'] = \alpha_s\alpha_{s'}\sigma^2 c(|k_s-k_{s'}|)[\rho+(1-\rho)\delta_{r(s)r(s')}]$. The observation-noise diagonal is $D_{ss}=\bar p_s(1-\bar p_s)-C_p[s,s]$, so that $\mathrm{Var}(y_s)=\bar p_s(1-\bar p_s)$ exactly.
-4. **Gain:** $G = C_p (C_p+D)^{-1}$, one dense solve. $|\mathcal S| \approx 1.5\times10^3$ at $d=5$ with A2, about 18 MB.
+3. **Prior moments:** $\bar p_s=p_b(s)$ and $C_p[s,s'] = \alpha_s\alpha_{s'}\sigma^2 c(|k_s-k_{s'}|)[\rho+(1-\rho)\delta_{r(s)r(s')}]$.
+4. **Edge-level observation model** (verifier suggestion, adopted). The observation is the vector of **matched-edge indicators** $y_e\in\{0,1\}$, one per matching edge. Several modulated sites can share one edge, so a per-site $y_s$ would not estimate $p_s$. Each $y_e$ is linear in the sites to first order: $\mathbb E[y_e\mid p] = p_e \approx \sum_s A_{es}p_s$, with $O(p^2)$ error from the XOR rule. Then:
+   - $\bar y_e$ is the XOR combination of $\bar p$;
+   - $\mathrm{Cov}(p,y) = C_pA^\top$;
+   - $\mathrm{Cov}(y) = AC_pA^\top + D_e$, with $D_e = \mathrm{diag}\big(\bar y_e(1-\bar y_e) - (AC_pA^\top)_{ee}\big)$ so that $\mathrm{Var}(y_e)=\bar y_e(1-\bar y_e)$;
+   - **gain** $G = C_pA^\top(AC_pA^\top+D_e)^{-1}$, one dense solve of size $n_\text{edges}$ (361 at $d=5$).
+
+   If $y$ were the true fault-edge indicator, this would be the LMMSE estimator to first order in $p$ (Anderson & Moore 1979, ch. 5).
 
 Per shot:
 
-5. **First pass:** D0 `decode_to_edges_array(syndrome)` gives the matched edges $\mathcal M$.
-6. **Evidence:** $y_s = \frac{1}{n_\text{comp}(s)}\sum_{e\in\mathcal M} A_{es}\,\bar p_s\big/\sum_{s'}A_{es'}\bar p_{s'}$. Each matched edge distributes one fault among its sites in proportion to their prior probability (small-$p$ posterior responsibility).
-7. **Smoother (LMMSE posterior mean):** $\hat p = \bar p + G(y-\bar p)$, clipped to $[10^{-6}, 0.5-10^{-6}]$.
+5. **First pass:** D0 `decode_to_edges_array(syndrome)` gives the matched edges. They form the sparse indicator $y$; edges are mapped by detector pair, with the boundary as −1.
+6. **Smoother (LMMSE posterior mean):** $\hat p = \bar p + G(y-\bar y)$. Because $y$ is sparse, this is computed as $(\bar p - G\bar y) + G_{:,\mathcal M}\mathbf 1$: a column sum over the few matched edges. The result is clipped to $[10^{-6}, 0.5-10^{-6}]$.
    - For one OU row with Gaussian observations, this batch solution is identical to the Kalman filter followed by the Rauch–Tung–Striebel smoother (Kalman 1960; RTS 1965).
    - For sum-of-OU it is the GP posterior mean with the known $C(\tau)$ (Rasmussen & Williams 2006, ch. 2).
    - For A3 it pools evidence across rows through the $\rho$ term (common-mode estimation).
-8. **Reweight** (step 2 with $\hat p$) and run a **second pass**: build `Matching.from_check_matrix(H, weights=w, faults_matrix=F)` on the fixed edge structure (measured cost 0.03 ms at $d=5$) and decode.
+7. **Reweight** (step 2 with $\hat p$, floor $\varepsilon$) and run a **second pass**: build `Matching.from_check_matrix(H, weights=w, faults_matrix=F)` on the fixed edge structure (measured cost 0.03 ms at $d=5$) and decode.
 
 Cost: about 50–100 µs per shot at $d=5$, dominated by the per-shot graph build.
 
-The "D2 with exact $p$" path (validation V-d): skip steps 5–7 and set $\hat p = p_\text{true}$. Steps 1–2 then reproduce D1's weights to floating-point precision.
+The "D2 with exact $p$" path (validation V-d): skip steps 5–6 and set $\hat p = p_\text{true}$. Steps 1–2 then reproduce D1's weights to floating-point precision.
 
 ### 3.6 Leakage rule (D2)
 
@@ -328,7 +362,7 @@ class CorrelationAwareDecoder:         # D2; constructor takes statistics only (
     def decode_batch(self, detectors: NDArray[np.bool_]) -> NDArray[np.uint8]: ...
 
 # nonmarkov_qec.benchmarks
-DECODERS = ("blind", "oracle", "aware", "correlated")   # D0, D1, D2, D3
+DECODERS = ("blind", "oracle", "aware")   # D0, D1, D2 (D3 dropped, §3.4)
 @dataclass(frozen=True)
 class PointResult: ...                 # model, config label, rho, tau_c, distance, p_0, shots,
                                        # n_traj, seed, decoders, rates[dec, traj], .rate(dec), .stderr(dec)
@@ -346,6 +380,12 @@ class DeviceCalibration:               # §4 sheet, SI units
     f_band: tuple[float, float] | None = None
     psd: tuple[NDArray[np.float64], NDArray[np.float64]] | None = None
     rho: float = 0.0; modulate_readout: bool = True
+    @classmethod
+    def from_series(cls, t: NDArray[np.float64], p_series: NDArray[np.float64], *,
+                    p_meas: float, t_moment: float, p_2q: float | None = None,
+                    rho: float = 0.0) -> "DeviceCalibration": ...
+        # fits p_gate = mean, m = std/mean, tau_c from the 1/e decay of the series'
+        # autocorrelation (exponential fit); mirrors coherr_bench's from_series
 def from_device_calibration(device: DeviceCalibration, *, rounds: int | None = None
                             ) -> NoiseModelConfig: ...
     # suite-standard entry point: measured parameters in, configured model out.
@@ -362,18 +402,22 @@ Every claim and approximation has a test. Expected values come from closed forms
 
 | Test (file) | Checks | Assertion | Tolerance |
 |---|---|---|---|
+| `test_site_template_arm_independent` (`test_placements.py`) | matched marginal, **analytic** | For every placement and ρ, the `SiteTemplate` (sites, $p_b$, $\alpha$, rows, text) is byte-identical whatever the arm's process. The field's exact `autocovariance(0)` under mixing equals σ² for white, OU and sum-of-OU, so the site marginal $\mathrm{clip}(\mathcal N(p_b,(m p_b)^2))$ is the same in every arm | exact |
+| `test_no_hyperedges_v2_placements` (`test_correlation_aware.py`) | §3.4 (D3 dropped) | V1 and A12 DEMs: every error has ≤ 2 detector symptoms | exact |
+| `test_clip_policy` | §3.4 clip | Forced-clip field: edges absent from the noisy DEM ⇔ map $p_e = \varepsilon$; all others equal | `rtol=1e-9` |
 | `test_common_mode_exact` (`test_placements.py`) | V-a | Analytic covariance of the mixing map: var = σ², off-diagonal = ρσ² (algebraic, from the mixing matrix) | `rtol=1e-12` |
 | `test_common_mode_empirical` | V-a | Sampled var → σ², equal-time corr → ρ, lag-1 autocorr → $c(1)$ for OU | < 4 MC σ, `statistical` |
 | `test_site_marginal_matched_per_placement` | matched marginal | For each placement, white vs OU: site-prob mean = $p_b$, std = $m p_b$ (pre-clip) on identical site lists | < 4 MC σ |
 | `test_v1_template_text_identity` | bit-identity | Default placement: v2 circuit text == v1 `inject_from_template` text for a random field | exact |
 | `test_a1_a2_instruction_counts` | placements | #modulated `MR` = #ancilla measurements; #`CORRELATED_ERROR` = #CX pairs; coupler rows reused across rounds | exact |
 | `test_autocovariance_closed_forms` (`test_*process*`) | §3.1 | OU, sum-of-OU, white `autocovariance` vs empirical | < 4 MC σ |
-| `test_riccati_filter_steady_state` (`test_smoother.py`) | V-b | Batch posterior var at chain end = steady-state Riccati $P_f$ for AR(1) $a=e^{-1/\tau}$ | `rtol=1e-9` |
+| `test_riccati_filter_steady_state` (`test_smoother.py`) | V-b | Batch posterior var at chain end = steady-state Riccati $P_f$ for AR(1) $a=e^{-1/\tau}$, τ ∈ {2, 20}, chain length $N=20\tau+200$ (so the steady state is reached to < 1e-9) | `rtol=1e-9` |
 | `test_rts_smoother_steady_state` | V-b | Bulk posterior var = steady-state RTS $P_s=(P_f-J^2P_\text{pred})/(1-J^2)$ | `rtol=1e-9` |
 | `test_batch_equals_rts_recursion` | V-b | Batch posterior mean = explicit Kalman+RTS recursion on random data | `atol=1e-12` |
 | `test_oracle_dem_zero_field` (`test_correlation_aware.py`) | V-c | Site→edge weights at zero field == v1 constant-$p_0$ Matching edges | `rtol=1e-9` |
-| `test_site_edge_map_random_field` | V-c | Map weights == `matching_from_circuit(noisy)` edges, random field, every placement | `rtol=1e-9` |
-| `test_aware_with_true_probs_equals_oracle` | V-d | D2 with $\hat p=p_\text{true}$ → identical predictions to D1 (d=3, 2000 shots) | exact |
+| `test_site_edge_map_random_field` | V-c | Map weights == `matching_from_circuit(noisy)` edges, random field without clips, every placement; predictions of the two graph paths agree on ≥ 99.9% of shots | `rtol=1e-9`; ≥ 99.9% |
+| `test_aware_with_true_probs_equals_oracle` | V-d | D2 with $\hat p=p_\text{true}$ → identical weights and identical predictions to D1 (same code path; d=3, 2000 shots) | exact |
+| `test_from_series_recovery` (`test_device.py`) | §5 | Synthesize an OU-modulated $p(t)$ series with known $(p_0, m, \tau_c)$, then fit and recover | 20/20 seeds within 4 MC σ |
 | `test_leakage_signature` / `_per_shot_independence` / `_deterministic` | §3.6 | No trajectory parameter; shot predictions invariant to batch contents; repeatable | exact |
 | `test_run_point_v2_bit_identical_v1` (`test_sweep_v2.py`) | V-e / E4(i) | `rate`, `stderr` equal to v1 `run_point` (white and OU) | exact (`==`) |
 | `test_paired_sampling` | §3.3 | D0 rate in a multi-decoder run == D0-only run | exact |
@@ -426,7 +470,7 @@ v1 of this library and v2's V1 configuration use a *different* correlation model
 - two sparse-blossom passes, about 2–3× the cost;
 - the correlations it uses are **static and DEM-encoded**, not temporal.
 
-The dependency floor is raised to `pymatching>=2.3.1` so D3 runs on a bug-fixed version. A known caveat: de la Fuente et al. [5] show the standard reweighting rule can lose effective distance below threshold. Stim [6] provides the circuits, DEMs and `explain_detector_error_model_errors`.
+D3 is dropped because every v2 placement is graphlike (§3.4), so the pymatching floor is unchanged. The stim floor rises to `stim>=1.15`, for the noise tags used by the site→edge map (verifier finding 9). A known caveat: de la Fuente et al. [5] show the standard reweighting rule can lose effective distance below threshold. Stim [6] provides the circuits, DEMs and `explain_detector_error_model_errors`.
 
 **Adaptive, drift-aware and calibrated decoding (closest prior art to D2).**
 - **Huo & Li [7]:** a Gaussian process estimates and predicts time-dependent error rates from *past* correction data and feeds the decoder. This is the direct antecedent of "GP prior + syndrome → rate estimate → reweight".
