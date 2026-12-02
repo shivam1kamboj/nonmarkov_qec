@@ -191,7 +191,7 @@ def boot_rng(base: int, key: Sequence[int]) -> np.random.Generator:
 def round_sig(x: float, sig: int = 2) -> float:
     if x == 0 or not math.isfinite(x):
         return x
-    return round(x, sig - 1 - int(math.floor(math.log10(abs(x)))))
+    return round(x, sig - 1 - math.floor(math.log10(abs(x))))
 
 
 
