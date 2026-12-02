@@ -50,3 +50,7 @@ _None._
 | 9 | stim floor | `stim>=1.15` at P2. |
 
 Suggestions adopted: edge-level LMMSE observation model; restated uniform-shift reasoning; Δp_th CI for C1(b) and a ρ-matched white comparator; sign-test fallback for sparse points; sparse G·y; E3 cut order; integer spawn keys and separate pilot seed; E4(ii) failure halts production; V-b chain length; `DeviceCalibration.from_series`.
+
+| Date | Phase | Commit | Result | Notes |
+|---|---|---|---|---|
+| 2026-12-01 | P1 r2 re-check | `2cbdb89` | **GATE: APPROVED** | Same verifier: all nine findings RESOLVED. New text items N1 (a Z-check-ancilla Z is not a no-op except after the last CX; 24/36 sites at d=3, 140/200 at d=5 flip detectors), N2 (leftover r1 "ZZ" / per-site y_s text), N3 (two Z channels per CX target), N4 (Bernoulli edge-covariance MC test). All four applied in r3; no grid, criterion or test was relaxed. |

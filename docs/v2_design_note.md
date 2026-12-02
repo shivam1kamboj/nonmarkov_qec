@@ -1,6 +1,6 @@
 # `nonmarkov_qec` v2 — design note: detrimental correlated placements and a correlation-aware decoder
 
-**Status:** APPROVED WITH REQUIRED CHANGES by the independent verifier (`DESIGN_NOTE_GATE = auto`). Revision r2 makes all nine required changes. The review and resolution table are in `docs/v2_run_log.md`.
+**Status:** **APPROVED** (r3). The independent verifier gate (`DESIGN_NOTE_GATE = auto`) approved r1 with required changes; r2 resolved all nine; the r2 re-check found them RESOLVED and returned GATE: APPROVED. r3 applies the re-check's text fixes N1–N4. The record is in `docs/v2_run_log.md`.
 **Discipline:** design-note-first. No implementation code lands before this note is committed and approved.
 **Suite position:** library 3 of 3 (`nonmarkov_qec` v1 → `coherr_bench` → `nonmarkov_qec` v2). It follows the 8-section template of `coherr_bench/docs/design_note.md`.
 **Backward compatibility (hard requirement):** with every new placement off and the blind decoder selected, v2 reproduces v1 **bit-identically for the same seed**. No v1 signature or default changes.
@@ -24,13 +24,13 @@
 | $\rho$ | Common-mode (spatial) correlation fraction, $\rho \in [0,1]$. | — |
 | $m$ | Modulation depth, $\mathrm{std}(p)/\mathrm{mean}(p)$. Fixed at $m=0.5$ (v1 value). | — |
 | $p_0$ | Base per-gate dephasing probability (the x-axis of every threshold plot). | prob. |
-| $p_{\text{meas},0}$, $p_{2q,0}$ | Base readout-flip and base two-qubit ZZ probabilities. Both default to $p_0$ (a uniform single-rate model, as in v1). | prob. |
+| $p_{\text{meas},0}$, $p_{2q,0}$ | Base readout-flip and base A2 (coupler-driven two-qubit-gate dephasing) probabilities. Both default to $p_0$ (a uniform single-rate model, as in v1). | prob. |
 | $s$, $\mathcal S$ | A noise **site**, and the set of all sites. A site is one error instruction, located by its kind, row and moment. | — |
 | $p_b(s)$, $\alpha_s$ | Base probability of site $s$; its sensitivity $\alpha_s = m\,p_b(s)/\sigma$ ($\alpha_s = 0$ for an unmodulated site). | prob., prob./σ |
 | $p_s$ | Realized probability of site $s$: $p_s = \mathrm{clip}(p_b(s) + \alpha_s X_{r(s)}(k_s), 0, 1)$. | prob. |
 | $A$ | Site→edge incidence matrix of the matching graph. $A_{es}=1$ if site $s$'s fault, after decomposition, contains matching edge $e$. | — |
 | $p_e$, $w_e$ | Matching-edge probability (an XOR combination of its sites) and its MWPM weight $\ln[(1-p_e)/p_e]$. | prob., — |
-| $y_s$, $\hat p_s$ | Per-shot evidence for site $s$, and D2's posterior-mean estimate of $p_s$. | —, prob. |
+| $y_e$, $\hat p_s$ | Per-shot matched-edge indicator for edge $e$ (the first-pass evidence), and D2's posterior-mean estimate of $p_s$. | —, prob. |
 | D0 / D1 / D2 | The three decoders: blind (v1), oracle, and correlation-aware. A fourth, static correlated matching (D3), was considered and dropped (§3.4). | — |
 | $p_L$, $p_\text{th}$ | Logical error rate under the noise *process*, $\mathbb E_X[p_L(X)]$; and the $d=3/d=5$ crossing threshold. | prob. |
 | $R$ | Recovery fraction $(p_L^{D0}-p_L^{D2})/(p_L^{D0}-p_L^{D1})$. | — |
@@ -194,7 +194,7 @@ The bare circuit is flattened and traversed once (the v1 template approach). It 
 | `measurement` | **every** target of every `MEASUREMENT_GATES` instruction: the ancilla `MR` *and* the final data `MX` (9 at $d=3$, 25 at $d=5$, v1 noise sites) | $q$ | $p_{\text{meas},0}$ | $m p_{\text{meas},0}/\sigma$ **only** for ancilla `MR` with A1 on; else 0 | `MR(p) q` / `MX(p) q` (split per target only when A1 is on) |
 | `two_qubit` (A2) | after each CX pair $(a,b)$ at moment $k$, one site per qubit | $n_q+e(a,b)$ | $p_{2q,0}$ | $m p_{2q,0}/\sigma$ | `Z_ERROR(p) a` and `Z_ERROR(p) b` (same $p$) |
 
-Sites whose fault flips no detector and no observable get an empty column in $A$ and are dropped from D2's model. Example: Z on a Z-check ancilla, which is in a Z eigenstate.
+Sites whose fault flips no detector and no observable get an empty column in $A$ and are dropped from D2's model. Which sites are empty is read from the DEM, not assumed. Example: a Z on a Z-check ancilla after that ancilla's **last** CX of the round is empty. Earlier in the round, a Z on a Z-check ancilla propagates through the remaining CXs onto data qubits (a graphlike hook) and is *not* empty: at $d=3$, 24 of 36 A2 Z-ancilla sites flip detectors; at $d=5$, 140 of 200.
 
 For every site, $p_s = \mathrm{clip}(p_b(s)+\alpha_s X_{r(s)}(k_s),0,1)$.
 
@@ -205,9 +205,9 @@ For every site, $p_s = \mathrm{clip}(p_b(s)+\alpha_s X_{r(s)}(k_s),0,1)$.
 **Why A2 is rate-correlated, not event-correlated (verifier finding 1).** An event-correlated `Z_a Z_b` after a CX is *degenerate* in this model:
 - Since $\mathrm{CX}\,(I\otimes Z)\,\mathrm{CX} = Z\otimes Z$, a $Z_cZ_t$ fault after the CX equals a single $Z_t$ *before* it.
 - On an X-check CX (ancilla → data), that is one data-qubit Z: an existing graphlike edge.
-- On a Z-check CX (data → ancilla), it is a Z on a Z-eigenstate ancilla: a no-op.
+- On a Z-check CX (data → ancilla), it is a Z on the Z-check ancilla *before* that CX. It is either a no-op (if that was the ancilla's last CX of the round) or a graphlike hook spread by the remaining CXs onto data qubits. Either way it is graphlike.
 
-The verifier confirmed it empirically: the V1+ZZ DEM has exactly V1's symptom sets, and `enable_correlations` changed 0 of 20,000 predictions at d=3 and d=5. Every *pure-Z* two-qubit channel reduces this way. So A2's physical content is the **coupler-shared fluctuating rate**: both qubits of a gate dephase at a common, temporally correlated rate set by the coupler's own fluctuator (for example a coupler TLS). A2 is therefore two single-qubit `Z_ERROR` sites per CX on the coupler row. Under X-memory, the ancilla site's Z on an X-check flips its readout (a timelike edge); the data site's Z is a data error. That correlates measurement-type and data-type errors through the coupler. A fully twirled two-qubit channel (`PAULI_CHANNEL_2` / depolarizing, Kam et al.'s Class 2) would add Y-type hyperedges across the X/Z graphs. That is out of v2 scope; it would make D3 non-trivial and is named as future work.
+The verifier confirmed it empirically: the V1+ZZ DEM has exactly V1's symptom sets, and `enable_correlations` changed 0 of 20,000 predictions at d=3 and d=5. Every *pure-Z* two-qubit channel reduces this way. So A2's physical content is the **coupler-shared fluctuating rate**: both qubits of a gate dephase at a common, temporally correlated rate set by the coupler's own fluctuator (for example a coupler TLS). A2 is therefore two single-qubit `Z_ERROR` sites per CX on the coupler row. Each A2 site sits exactly where v1 already places a CX-target dephasing site, so every CX target carries **two** Z channels: one on its own qubit row (v1) and one on the coupler row (A2). Under X-memory, the ancilla site's Z on an X-check flips its readout (a timelike edge); the data site's Z is a data error. That correlates measurement-type and data-type errors through the coupler. A fully twirled two-qubit channel (`PAULI_CHANNEL_2` / depolarizing, Kam et al.'s Class 2) would add Y-type hyperedges across the X/Z graphs. That is out of v2 scope; it would make D3 non-trivial and is named as future work.
 
 **Base rates.** $p_{\text{meas},0} = p_{2q,0} = p_0$, so the threshold stays a single-parameter crossing in $p_0$ (v1 already used $p_\text{meas}=p_0$). A2 adds noise, so A-configuration thresholds sit below V1's. The comparison is still white vs. OU *within* a configuration.
 
@@ -218,13 +218,18 @@ The verifier confirmed it empirically: the V1+ZZ DEM has exactly V1's symptom se
 - the inter-row correlation $\rho$;
 - the two-layer MC estimator ($p_L=\mathbb E_X[p_L(X)]$ with stderr folding both layers, v1 §2);
 - paired sampling: each trajectory's syndromes are sampled **once** and decoded by every decoder (common random numbers);
-- D1's weights, built from the noisy circuit's own DEM.
+- D1's weights: the realized per-site probabilities through the `SiteEdgeMap`, validated edge-for-edge against the noisy circuit's own DEM (V-c).
 
 **Approximations, with validity conditions:**
 1. **Pauli twirl** (v1 assumption 1). Coherent residues are `coherr_bench`'s territory.
 2. **Linear map + clip.** At $m=0.5$, about 2.3% of sites clip at 0 (v1 `noise_injection.md`). D2's moment model ignores the clip; the bias is $O(\text{clip fraction})$.
 3. **Moment granularity** (v1 assumption 4).
-4. **D2 is the best *linear* estimator.** If the evidence $y_s$ were the true fault indicator, the estimator in §3.5 would be the *exact* LMMSE estimate of $p$ given $y$, with no Gaussianity assumption, because $\mathbb E[y_s|p]=p_s$, $\mathrm{Var}(y_s|p)=p_s(1-p_s)$, and faults are conditionally independent. In practice $y$ is a *proxy*: the first-pass MWPM correction, which equals the true faults only up to stabilizers and decoder errors.
+4. **D2 is the best *linear* estimator, to first order in $p$.** Suppose the evidence $y_e$ were the true indicator that edge $e$'s fault occurred. Then the estimator in §3.5 would be the LMMSE estimate of $p$ given $y$, with no Gaussianity assumption, because:
+   - $\mathbb E[y_e|p]=p_e\approx\sum_sA_{es}p_s$ (XOR linearized, with $O(p^2)$ error);
+   - $\mathrm{Var}(y_e|p)=p_e(1-p_e)$;
+   - every site maps to at most one edge, so edge indicators are conditionally independent given $p$.
+
+   In practice $y$ is a *proxy*: the first-pass MWPM correction, which equals the true faults only up to stabilizers and decoder errors.
 5. **D1 is not maximum-likelihood.** It is MWPM with the true per-site priors, which is not maximum-likelihood decoding (degenerate error classes are not summed). So it is not a strict upper bound, which is why C2 is an empirical claim.
 
 ### 3.4 The decoder ladder
@@ -302,7 +307,7 @@ The noise model is parameterized by quantities a lab measures. `from_device_cali
 |---|---|---|---|
 | $p_\text{gate}$ ($\to p_0$) | mean per-gate dephasing (Z) probability | prob. | Interleaved RB / cycle benchmarking; or $t_g/(2T_\phi)$ from Ramsey/echo |
 | $p_\text{meas}$ | mean readout assignment error | prob. | Readout assignment matrix |
-| $p_{2q}$ | mean correlated two-qubit (ZZ-type) error per CX | prob. | Two-qubit cycle benchmarking or Pauli-channel tomography (ZZ component) |
+| $p_{2q}$ | mean extra per-qubit dephasing attributable to the two-qubit gate (coupler-driven), per CX | prob. | Two-qubit cycle benchmarking / Pauli-channel tomography: the single-qubit Z components (IZ, ZI) in excess of idle dephasing |
 | $m$ | relative fluctuation, std$(p)$/mean$(p)$ | — | Repeat a short RB/calibration over hours with recalibration off; spread of the series |
 | $\tau_c$ **or** $[f_\text{min},f_\text{max}]$ **or** sampled $S(f)$ | temporal structure of the rate fluctuation | s, or Hz | Autocorrelation $1/e$ time of the same series; or dephasing/flux-noise spectroscopy (Bylander et al. 2011) |
 | $\rho$ | equal-time correlation of rate fluctuations across qubits | — | Pearson correlation of simultaneous per-qubit $p(t)$ series |
@@ -411,6 +416,7 @@ Every claim and approximation has a test. Expected values come from closed forms
 | `test_v1_template_text_identity` | bit-identity | Default placement: v2 circuit text == v1 `inject_from_template` text for a random field | exact |
 | `test_a1_a2_instruction_counts` | placements | #modulated `MR` = #ancilla measurements; #`CORRELATED_ERROR` = #CX pairs; coupler rows reused across rounds | exact |
 | `test_autocovariance_closed_forms` (`test_*process*`) | §3.1 | OU, sum-of-OU, white `autocovariance` vs empirical | < 4 MC σ |
+| `test_edge_lmmse_bernoulli_covariance` (`test_correlation_aware.py`) | §3.5 step 4 | Monte Carlo over trajectories and Bernoulli faults: empirical Cov(y) and Cov(p,y) match $AC_pA^\top+D_e$ and $C_pA^\top$ (d=3, A12, OU τ=20) | < 4 MC σ (first order in p) |
 | `test_riccati_filter_steady_state` (`test_smoother.py`) | V-b | Batch posterior var at chain end = steady-state Riccati $P_f$ for AR(1) $a=e^{-1/\tau}$, τ ∈ {2, 20}, chain length $N=20\tau+200$ (so the steady state is reached to < 1e-9) | `rtol=1e-9` |
 | `test_rts_smoother_steady_state` | V-b | Bulk posterior var = steady-state RTS $P_s=(P_f-J^2P_\text{pred})/(1-J^2)$ | `rtol=1e-9` |
 | `test_batch_equals_rts_recursion` | V-b | Batch posterior mean = explicit Kalman+RTS recursion on random data | `atol=1e-12` |
@@ -436,7 +442,7 @@ Statistical tests use fixed seeds and the `statistical` marker. Anything over ~5
 **Location:** `~/supporting_docs_projects/nonmarkov_qec/nonmarkov_qec_v2_demo.ipynb`, outside the repo, never committed (`*.ipynb` is gitignored from P1 on). It runs against the **published** 0.2.0 wheel. Its style mirrors the v1 guide (`nonmarkov_qec_interview_guide_v2.ipynb`): "Chunk N:" markdown headings, an experimentalist voice, and a boxed parameter cell with numbered inputs. Runtime target is about 80 s, under the 2-minute cap. Live cells use reduced budgets.
 
 0. **Cell 0 — parameters.** [0 s] Device sheet (§4 placeholders, labeled as such), $\tau_c$, $\rho$, $p_0$, $d$, budgets.
-1. **Cell 1 — physics engine before any library import.** [~15 s] Raw NumPy + Stim + PyMatching at $d=3$: stim's `surface_code:rotated_memory_x` circuit, one OU trajectory on ancilla readout plus ZZ, blind vs. oracle vs. smoother-reweighted MWPM. It prints the three logical error rates.
+1. **Cell 1 — physics engine before any library import.** [~15 s] Raw NumPy + Stim + PyMatching at $d=3$: stim's `surface_code:rotated_memory_x` circuit, one OU trajectory on ancilla readout plus coupler-driven CX dephasing, blind vs. oracle vs. smoother-reweighted MWPM. It prints the three logical error rates.
 2. **Cell 2 — same result, one library call.** [~10 s] `from_device_calibration(...)` → `run_point_v2(..., decoders=("blind","oracle","aware"))`, asserted equal to Cell 1 where the construction is identical (same circuit, field and shots), otherwise overlaid.
 3. **C1 figure.** Live: a reduced $p_\text{th}(\tau_c)$ for A123-ρ1.0 vs. white. Loaded: the production figure from the `v0.2.0` tag's committed CSVs (pinned raw-GitHub URL), clearly labeled.
 4. **C2 figure.** Decoder-ladder $p_L$ vs. $p_0$ (loaded) with one live point.
@@ -462,7 +468,7 @@ Their findings:
 - The decoder is PyMatching MWPM with the marginalized independent error model. They test no correlation-aware decoder, and suggest long-range reweighting [11] and drift-aware reweighting [12] as mitigations.
 - Their code is public (github.com/jkfids/corrqec, MIT).
 
-v1 of this library and v2's V1 configuration use a *different* correlation model: matched-marginal rate modulation by an OU / sum-of-OU process, or doubly stochastic Pauli noise. Their results are **consistent with** Kam et al.'s benign data-qubit class, not a reproduction of their model (this corrects v1's wording). v2's A1/A2 put rate-modulated correlation at Kam et al.'s detrimental *locations*. Any degradation they show is cited to Kam et al. as the original observation of location-dependent harm.
+v1 of this library and v2's V1 configuration use a *different* correlation model: matched-marginal rate modulation by an OU / sum-of-OU process, or doubly stochastic Pauli noise. Their results are **consistent with** Kam et al.'s benign data-qubit class, not a reproduction of their model (this corrects v1's wording). v2's A1/A2 put rate-modulated correlation at Kam et al.'s detrimental *locations*. A2 is Z-only dephasing at their Class-2 (two-qubit-gate) location, not their two-qubit depolarizing channel. Any degradation they show is cited to Kam et al. as the original observation of location-dependent harm.
 
 **Correlated matching (D3).** Fowler [2] introduced reweighting one matching graph conditioned on the other's correction, to exploit hyperedge correlations within gate error models. PyMatching [3, 4] implements this as `enable_correlations`:
 - introduced in **v2.3.0** (PyPI 2025-08-10);
