@@ -12,10 +12,11 @@ from nonmarkov_qec.noise.placement import (
     sample_noise_field,
     site_probabilities,
 )
-from nonmarkov_qec.noise.sum_of_ou import SumOfOUProcess
+from nonmarkov_qec.noise.sum_of_ou import LorentzianSumProcess, SumOfOUProcess
 from nonmarkov_qec.noise.white import WhiteNoiseProcess
 
 __all__ = [
+    "LorentzianSumProcess",
     "OUProcess",
     "Placement",
     "SiteTemplate",

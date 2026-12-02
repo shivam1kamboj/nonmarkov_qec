@@ -1,5 +1,10 @@
 """Monte Carlo benchmarking harness for logical error rates (v1 + v2 paired harness)."""
 
+from nonmarkov_qec.benchmarks.device import (
+    DeviceCalibration,
+    NoiseModelConfig,
+    from_device_calibration,
+)
 from nonmarkov_qec.benchmarks.paired import (
     RecoveryEstimate,
     holm,
@@ -20,11 +25,14 @@ from nonmarkov_qec.benchmarks.threshold import ThresholdEstimate, crossing_thres
 
 __all__ = [
     "DECODERS",
+    "DeviceCalibration",
+    "NoiseModelConfig",
     "PointResult",
     "RecoveryEstimate",
     "SweepPoint",
     "ThresholdEstimate",
     "crossing_threshold",
+    "from_device_calibration",
     "holm",
     "one_sided_p",
     "paired_difference",

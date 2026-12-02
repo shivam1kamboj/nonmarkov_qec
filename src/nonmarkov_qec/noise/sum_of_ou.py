@@ -248,3 +248,133 @@ class SumOfOUProcess:
         for tau_j, sigma_j in zip(self.taus, self.sigmas, strict=True):
             out = out + sigma_j**2 * np.exp(-lag / tau_j)
         return out
+
+
+class LorentzianSumProcess:
+    """Weighted sum of independent OU components (a general Lorentzian mixture).
+
+    ``X(t) = sum_j X_j(t)``, ``X_j ~ OU(tau_j, sigma_j)`` with arbitrary
+    per-component weights, generalising :class:`SumOfOUProcess` (equal
+    weights). Spectrum ``S(f) = sum_j 2 sigma_j^2 tau_j / (1 + (2 pi f tau_j)^2)``
+    and autocovariance ``C(lag) = sum_j sigma_j^2 exp(-|lag| / tau_j)``
+    (docs/sum_of_ou.md). Added in v2 for fitting a measured S(f)
+    (docs/v2_design_note.md section 4).
+
+    Parameters
+    ----------
+    taus
+        Component correlation times, shape ``(N,)``, all > 0.
+    sigmas
+        Component standard deviations, shape ``(N,)``, all >= 0, not all 0.
+    """
+
+    def __init__(self, taus: NDArray[np.float64], sigmas: NDArray[np.float64]) -> None:
+        t = np.asarray(taus, dtype=np.float64)
+        s = np.asarray(sigmas, dtype=np.float64)
+        if t.shape != s.shape or t.ndim != 1 or t.size == 0:
+            raise ValueError("taus and sigmas must be non-empty 1-D arrays of equal length")
+        if np.any(t <= 0):
+            raise ValueError("all taus must be > 0")
+        if np.any(s < 0) or not np.any(s > 0):
+            raise ValueError("sigmas must be >= 0 and not all zero")
+        keep = s > 0
+        self.taus: NDArray[np.float64] = t[keep]
+        self.sigmas: NDArray[np.float64] = s[keep]
+        self.sigma_total = float(np.sqrt(np.sum(self.sigmas**2)))
+
+    @classmethod
+    def from_psd(
+        cls,
+        freqs: NDArray[np.float64],
+        psd: NDArray[np.float64],
+        *,
+        n_components: int | None = None,
+        sigma_total: float = 1.0,
+    ) -> LorentzianSumProcess:
+        """Fit a sampled PSD with log-spaced Lorentzians by non-negative least squares.
+
+        Correlation times are log-spaced over ``[1/(2 pi f_max), 1/(2 pi
+        f_min)]`` with ``n_components`` (default ``max(2, ceil(5 * decades))``: a
+        finer grid than the 2.5/decade used for band edges, because a
+        measured spectrum need not be 1/f and NNLS prunes unused components;
+        docs/sum_of_ou.md, docs/v2_design_note.md section 4). The fit minimises the
+        *relative* residual ``sum_f (model(f)/psd(f) - 1)^2`` with
+        non-negative component variances (scipy NNLS), then rescales to total
+        variance ``sigma_total^2`` -- only the spectral SHAPE matters, since
+        sigma cancels in the injection map.
+
+        Parameters
+        ----------
+        freqs
+            Positive frequencies, shape ``(K,)``, in 1 / (time unit of dt).
+        psd
+            Positive one-sided PSD values at ``freqs``, shape ``(K,)`` (any
+            overall scale).
+        n_components
+            Number of log-spaced Lorentzians.
+        sigma_total
+            Total stationary standard deviation of the fitted process.
+        """
+        from scipy.optimize import nnls
+
+        f = np.asarray(freqs, dtype=np.float64)
+        s = np.asarray(psd, dtype=np.float64)
+        if f.shape != s.shape or f.ndim != 1 or f.size < 2:
+            raise ValueError("freqs and psd must be 1-D arrays of equal length >= 2")
+        if np.any(f <= 0) or np.any(s <= 0):
+            raise ValueError("freqs and psd must be positive")
+        f_min, f_max = float(f.min()), float(f.max())
+        decades = np.log10(f_max / f_min)
+        n = n_components if n_components is not None else max(2, int(np.ceil(5.0 * decades)))
+        if n < 1:
+            raise ValueError("n_components must be >= 1")
+        taus = np.logspace(
+            np.log10(1.0 / (2 * np.pi * f_max)), np.log10(1.0 / (2 * np.pi * f_min)), n
+        )
+        basis = 2.0 * taus[None, :] / (1.0 + (2.0 * np.pi * f[:, None] * taus[None, :]) ** 2)
+        weights, _ = nnls(basis / s[:, None], np.ones_like(s))
+        if not np.any(weights > 0):
+            raise ValueError("PSD fit produced no positive component")
+        var = weights * sigma_total**2 / weights.sum()
+        return cls(taus, np.sqrt(var))
+
+    def sample(
+        self,
+        n_steps: int,
+        dt: float,
+        n_trajectories: int = 1,
+        rng: np.random.Generator | None = None,
+    ) -> NDArray[np.float64]:
+        """Sample trajectories, shape ``(n_trajectories, n_steps + 1)``.
+
+        Components are sampled in order of ``taus`` from one shared ``rng``
+        (exact OU update, Gillespie 1996); each starts stationary.
+        """
+        if rng is None:
+            rng = np.random.default_rng()
+        out = np.zeros((n_trajectories, n_steps + 1), dtype=np.float64)
+        for tau_j, sigma_j in zip(self.taus, self.sigmas, strict=True):
+            out += OUProcess(tau_c=float(tau_j), sigma=float(sigma_j)).sample(
+                n_steps=n_steps, dt=dt, n_trajectories=n_trajectories, rng=rng
+            )
+        return out
+
+    def autocovariance(self, lags: NDArray[np.float64] | float) -> NDArray[np.float64]:
+        """``C(lag) = sum_j sigma_j^2 exp(-|lag| / tau_j)``; same shape as ``lags``."""
+        lag = np.abs(np.asarray(lags, dtype=np.float64))
+        out = np.zeros_like(lag)
+        for tau_j, sigma_j in zip(self.taus, self.sigmas, strict=True):
+            out = out + sigma_j**2 * np.exp(-lag / tau_j)
+        return out
+
+    def psd(self, freqs: NDArray[np.float64]) -> NDArray[np.float64]:
+        """Two-sided-convention Lorentzian sum ``sum_j 2 sigma_j^2 tau_j / (1 + (2 pi f tau_j)^2)``."""
+        f = np.asarray(freqs, dtype=np.float64)
+        return np.asarray(
+            np.sum(
+                2 * self.sigmas[None, :] ** 2 * self.taus[None, :]
+                / (1 + (2 * np.pi * f[:, None] * self.taus[None, :]) ** 2),
+                axis=1,
+            ),
+            dtype=np.float64,
+        )
