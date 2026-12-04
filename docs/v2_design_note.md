@@ -36,7 +36,7 @@
 | $R$ | Recovery fraction $(p_L^{D0}-p_L^{D2})/(p_L^{D0}-p_L^{D1})$. | — |
 | $\Lambda$ | Sub-threshold suppression $p_L(d{=}3)/p_L(d{=}5)$ at a fixed $p_0$. | — |
 
-**Two clocks, again.** The noise clock is the circuit moment, not the QEC round. Every $\tau_c$ in this note is in moments. v1's prose ("3–5-cycle patch depth") and the v1 notebook ("1 / QEC cycle") blur the two; v2 says "moment" everywhere (run-log flag F3).
+**Two clocks, again.** The noise clock is the circuit moment, not the QEC round. Every $\tau_c$ in this note is in moments. v1's prose ("3–5-cycle patch depth") blurs the two; v2 says "moment" everywhere (run-log flag F3).
 
 ---
 
@@ -437,18 +437,9 @@ Statistical tests use fixed seeds and the `statistical` marker. Anything over ~5
 
 ---
 
-## 7. Notebook outline
+## 7. (Removed)
 
-**Location:** `~/supporting_docs_projects/nonmarkov_qec/nonmarkov_qec_v2_demo.ipynb`, outside the repo, never committed (`*.ipynb` is gitignored from P1 on). It runs against the **published** 0.2.0 wheel. Its style mirrors the v1 guide (`nonmarkov_qec_interview_guide_v2.ipynb`): "Chunk N:" markdown headings, an experimentalist voice, and a boxed parameter cell with numbered inputs. Runtime target is about 80 s, under the 2-minute cap. Live cells use reduced budgets.
-
-0. **Cell 0 — parameters.** [0 s] Device sheet (§4 placeholders, labeled as such), $\tau_c$, $\rho$, $p_0$, $d$, budgets.
-1. **Cell 1 — physics engine before any library import.** [~15 s] Raw NumPy + Stim + PyMatching at $d=3$: stim's `surface_code:rotated_memory_x` circuit, one OU trajectory on ancilla readout plus coupler-driven CX dephasing, blind vs. oracle vs. smoother-reweighted MWPM. It prints the three logical error rates.
-2. **Cell 2 — same result, one library call.** [~10 s] `from_device_calibration(...)` → `run_point_v2(..., decoders=("blind","oracle","aware"))`, asserted equal to Cell 1 where the construction is identical (same circuit, field and shots), otherwise overlaid.
-3. **C1 figure.** Live: a reduced $p_\text{th}(\tau_c)$ for A123-ρ1.0 vs. white. Loaded: the production figure from the `v0.2.0` tag's committed CSVs (pinned raw-GitHub URL), clearly labeled.
-4. **C2 figure.** Decoder-ladder $p_L$ vs. $p_0$ (loaded) with one live point.
-5. **C3 figure.** $R(\tau_c)$ per configuration (loaded).
-6. **C4 figure.** D2 − D0 paired differences, V1 + white arms (loaded) + live check.
-7. **Closing cell.** Honest framing, the Kam et al. citation, and "measured device parameters in, predicted performance out."
+This section covered material outside the library. The numbering of the other sections is kept.
 
 ---
 
