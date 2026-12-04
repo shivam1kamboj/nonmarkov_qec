@@ -25,7 +25,7 @@ dependencies = [
     "scipy>=1.11",
     "matplotlib>=3.8",
     "stim>=1.15",
-    "pymatching>=2.1",
+    "pymatching>=2.2.1",
 ]
 
 [project.urls]
