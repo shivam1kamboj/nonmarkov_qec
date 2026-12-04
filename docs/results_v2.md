@@ -12,8 +12,8 @@ Every comparison holds each error location's marginal rate distribution fixed, s
    beyond the locked 4σ limit.
 
 The claims and grids were locked in the [design note](v2_design_note.md) before any production run. Two of the four
-claims fail, and both are reported as failures. The degradation mechanism is not a new finding, and item 1 does not
-contradict Kam et al., who use a different correlation model ([§5](#5-relation-to-kam-et-al)).
+claims fail, and both are reported as failures. The degradation is not a new effect: logical error rates under random
+error rates have been studied before [6]. Item 1 does not contradict Kam et al., who use a different correlation model ([§5](#5-relation-to-kam-et-al)).
 
 ## 1. Verdicts
 
@@ -112,7 +112,7 @@ bootstrap CI has no width.
 
 There are two separate reasons for the null:
 
-- **Where the threshold drops, knowing the rates barely helps.** A patch-wide rate change shifts all matching weights
+- **With fully shared noise, where the threshold drops most, knowing the rates barely helps.** A patch-wide rate change shifts all matching weights
   almost equally. Even the oracle decoder leaves the ρ = 1, `τ_c = 200` threshold at 1.17×10⁻³.
 - **Where knowing the rates helps, one shot reveals too little.** In A12 the oracle lowers `p_L` by about 5%. But a
   shot contains only a few faults, and each one moves the estimated rates only slightly.
@@ -122,9 +122,9 @@ There are two separate reasons for the null:
 
 - As shipped, D2 changed 0 of 600,000 predictions in each A12 arm. The first pass's matched edges raise their own
   estimated rates, so the second pass confirms the first.
-- Removing that self-evidence changed 366 and 398 predictions, with no net gain. In the ρ > 0 arms it made the decoder
-  worse.
-- A unit test confirms that D2 given the true rates reproduces the oracle's predictions.
+- Removing that self-evidence changed 366 and 398 predictions, with no net gain. In all four ρ > 0
+  arms the decoder did worse on average, significantly so in one (ρ = 1, `τ_c = 20`).
+- A unit test confirms that D2, given the true rates, reproduces the oracle's predictions shot for shot.
 
 So self-confirmation is a real weakness of this algorithm, but removing it does not produce a gain. This does not show
 that no single-shot decoder could do better.
@@ -177,7 +177,8 @@ and summary data, the claim verdicts (`claims.json`) and the figures are in `doc
 1. J. F. Kam, S. Gicev, K. Modi, A. Southwell, M. Usman, "Detrimental non-Markovian errors for surface code memory,"
    *Quantum Sci. Technol.* **10**, 035060 (2025). [arXiv:2410.23779](https://arxiv.org/abs/2410.23779). Code:
    [corrqec](https://github.com/jkfids/corrqec).
-2. M.-X. Huo, Y. Li, "Learning time-dependent noise to reduce logical errors," *New J. Phys.* **19**, 123032 (2017).
+2. M.-X. Huo, Y. Li, "Learning time-dependent noise to reduce logical errors: real time error rate
+   estimation in quantum error correction," *New J. Phys.* **19**, 123032 (2017).
    [arXiv:1710.03636](https://arxiv.org/abs/1710.03636).
 3. S. T. Spitz et al., "Adaptive Weight Estimator for Quantum Error Correction in a Time-Dependent Environment,"
    *Adv. Quantum Technol.* **1**, 1800012 (2018). [arXiv:1712.02360](https://arxiv.org/abs/1712.02360).
@@ -185,5 +186,8 @@ and summary data, the claim verdicts (`claims.json`) and the figures are in `doc
    [arXiv:2511.09491](https://arxiv.org/abs/2511.09491).
 5. Wang et al., "DGR: Tackling Drifted and Correlated Noise in Quantum Error Correction via Decoding Graph
    Re-weighting" (2023). [arXiv:2311.16214](https://arxiv.org/abs/2311.16214).
+
+6. Aitchison, English, Béri, Williamson, McLauchlan, "When the Noise Gets Noisy: Quantum Error Correction with
+   Disordered Noise and Misinformed Decoding" (2026). [arXiv:2611.26506](https://arxiv.org/abs/2611.26506).
 
 The full prior-art discussion is in the [design note, §8](v2_design_note.md#8-prior-art--attribution).

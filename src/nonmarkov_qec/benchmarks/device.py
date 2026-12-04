@@ -126,7 +126,8 @@ class DeviceCalibration:
           ``rho(k)`` over lags ``1..k_e``, where ``k_e`` is the first lag with
           ``rho(k) < 1/e``. The fit ``log rho(k) = c - k dt / tau_c`` keeps an
           intercept so a white measurement-noise floor (which lowers every
-          lag > 0 by the same factor) does not bias ``tau_c``.
+          lag > 0 by the same factor) does not bias ``tau_c``. The noise does
+          inflate ``m``; subtract its variance first if it is not small.
 
         Parameters
         ----------

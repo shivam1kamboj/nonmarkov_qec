@@ -141,6 +141,28 @@ def test_aware_with_true_probs_equals_oracle() -> None:
     assert dec.first_pass.num_edges == d1_graph.num_edges
 
 
+@pytest.mark.parametrize("d", [3, 5])
+def test_aware_decode_batch_with_true_probs_equals_oracle(
+    d: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """V-d end to end: ``decode_batch`` fed the true rates predicts as D1, shot for shot."""
+    tmpl, smap = _setup(d, Placement(measurement=True, two_qubit=True))
+    proc = OUProcess(tau_c=200.0, sigma=SIGMA)
+    dec = CorrelationAwareDecoder(smap, tmpl, proc)
+    field = sample_noise_field(
+        proc, tmpl.n_rows, tmpl.n_moments, 0.0, np.random.default_rng(8)
+    )
+    probs = site_probabilities(tmpl, field)
+    true_active = probs[smap.site_edge >= 0]
+    monkeypatch.setattr(dec, "posterior_site_probs", lambda matched: true_active)
+    det, _ = inject_sites(tmpl, probs).compile_detector_sampler(seed=9).sample(
+        5000, separate_observables=True
+    )
+    oracle = oracle_matching(smap, probs).decode_batch(det)
+    assert np.array_equal(dec.decode_batch(det), oracle)
+    assert not np.array_equal(dec.first_pass.decode_batch(det), oracle)
+
+
 def test_leakage_signature() -> None:
     """D2's constructor and decode take statistics / syndromes only."""
     params = set(inspect.signature(CorrelationAwareDecoder.__init__).parameters)

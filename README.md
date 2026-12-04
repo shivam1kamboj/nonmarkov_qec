@@ -42,7 +42,7 @@ v2 moves the correlation to readout, two-qubit gates and a component shared by t
 | Same, fully shared across the patch | 1.53 [1.46, 1.62] | 1.17 [0.95, 1.26] |
 
 - **Correlated readout and gate rates alone do not move the threshold.** Noise shared across the patch does, as expected when the whole patch has one slowly drifting error rate.
-- **The correlation-aware decoder shows no measurable recovery.** Where the threshold drops, even a decoder given the true rates gains almost nothing. Where that knowledge does help, a single shot reveals too little of it.
+- **The correlation-aware decoder shows no measurable recovery.** Where the threshold drops most (fully shared noise), even a decoder given the true rates gains almost nothing. Where that knowledge does help, a single shot reveals too little of it.
 - This uses rate correlations, not the event "streaks" of Kam et al., so it does not contradict their result.
 
 ![v2 thresholds vs correlation time](https://raw.githubusercontent.com/shivam1kamboj/nonmarkov_qec/main/docs/figures/v2/thresholds_vs_tau.png)
@@ -57,7 +57,7 @@ Full write-up: [`docs/results_v2.md`](https://github.com/shivam1kamboj/nonmarkov
   (1/f spectrum)          (time-varying p)        (Stim circuit)      (PyMatching)   (+ bootstrap CI)
 ```
 
-Each stage is an independent, separately-tested module. The decoder knows nothing about how the noise was generated; the noise generator knows nothing about the code. This separation is what makes 
+Each stage is an independent, separately-tested module. The standard decoder knows nothing about how the noise was generated; the noise generator knows nothing about the code. This separation is what makes 
 the library **calibratable to real hardware** (see [Roadmap](#roadmap)).
 
 ## What's built
@@ -225,4 +225,4 @@ The v1 benchmark — surface-code logical error rates under non-Markovian (1/f) 
 
 The noise generator, injection layer and benchmarking harness were built from scratch before the author was aware of this paper. Their correlations link error *events*; this library modulates error *rates*. v1's threshold invariance is consistent with their benign class, and v2's results do not contradict their detrimental ones. The contribution here is the **software**: a from-scratch, tested, documented toolkit, not a new scientific finding. The correlation-aware decoder is a single-shot variant of known adaptive reweighting methods, cited in [`docs/results_v2.md`](https://github.com/shivam1kamboj/nonmarkov_qec/blob/main/docs/results_v2.md).
 
-Related: *Phys. Rev. A* **112**, 062419 (2025); arXiv:2506.15490.
+Related: *Phys. Rev. A* **112**, 062419 (2025), arXiv:2506.15490.

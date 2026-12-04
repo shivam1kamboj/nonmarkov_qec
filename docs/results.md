@@ -145,5 +145,4 @@ All results are produced by tested, type-checked, lint-clean code (`ruff`, `mypy
 
 1. J. F. Kam, S. Gicev, K. Modi, A. Southwell, M. Usman, "Detrimental non-Markovian errors for surface code memory," *Quantum Sci. Technol.* **10**, 035060 (2025). arXiv:2410.23779. Code: 
 github.com/jkfids/corrqec.
-2. Related: *Phys. Rev. A* **112**, 062419 (2025) — multiqubit correlated noise vs. thresholds.
-3. Related: arXiv:2506.15490 — symmetry-enhanced thresholds under correlated noise.
+2. Related: *Phys. Rev. A* **112**, 062419 (2025), arXiv:2506.15490 — multiqubit correlated noise vs. thresholds.
