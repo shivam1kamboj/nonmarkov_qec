@@ -1,6 +1,6 @@
 # v2 run log — `nonmarkov_qec` 0.2.0 (correlation-aware decoder)
 
-Branch: `v2-correlation-aware`. Runner prompt: `~/supporting_docs_projects/nonmarkov_qec/nonmarkov_qec_v2_runner_prompt.md`.
+Branch: `v2-correlation-aware`.
 Design note: `docs/v2_design_note.md`.
 
 ## ESCALATIONS
@@ -21,8 +21,8 @@ _None._
   dropped; the code uses all `n_qubits` rows and keeps column 0. `benchmarking.md` §2 step 3 says "d^2 data qubits".
   `noise_model.md` (draft) still describes the constant-`p_0` baseline. Docstring fix lands with P3 (no behavior change).
 - **F3 (units).** The harness clock is one circuit *moment* (TICK interval, `dt = 1`), not one QEC round. A d=5,
-  rounds=5 patch spans 37 moments (≈7.2 per round); d=3 spans 23. v1 prose ("3–5-cycle patch depth") and the v1
-  notebook ("1 / QEC cycle") conflate the two. v2 docs use "moment" explicitly.
+  rounds=5 patch spans 37 moments (≈7.2 per round); d=3 spans 23. v1 prose ("3–5-cycle patch depth")
+  conflates the two. v2 docs use "moment" explicitly.
 - **F4 (packaging floor, pre-existing in 0.1.0).** `pymatching>=2.1` is not a working floor on Python 3.12:
   2.1.0 has no cp312 wheel and fails to build, and 2.2.0 installs alongside numpy 2 and fails in `decode_batch`
   ("resize only works on single-segment arrays"), breaking v1's own `test_sweep.py` (24 failures). Verified in a
@@ -77,3 +77,4 @@ Suggestions adopted: edge-level LMMSE observation model; restated uniform-shift 
 | 2026-12-03 | P5 analysis | (this commit) | **C1 FAIL (headline A12), C2 PASS, C3 FAIL (NULL), C4 PASS, E4 PASS** | `scripts/v2_analysis.py`, criteria unchanged. C1 by configuration: A12 FAIL (no degradation: white 1.602e-3 [1.542, 1.657], τ_c=200 1.620e-3 [1.546, 1.688]); A123-ρ0.5 FAIL on (b) only (Δp_th CI at τ_c=0.2 is [−1.70e-4, −1.1e-6], just excluding 0), (a) holds; A123-ρ1.0 PASS (1.527e-3 → 1.166e-3). C3: 7/12 primary points evaluable, 0 significant. |
 | 2026-12-03 | P5 null diagnostics | (this commit) | Post hoc, exploratory | Prompted by R = 0 exactly in A12. (1) `v2_null_diagnostic.py`: fresh seeds; D2 changes 0 of 600,000 predictions per A12 arm because first-pass matched edges raise their own probability. Removing that self-evidence changes 366–398 predictions with no net gain, so the null is not only self-confirmation. The shipped D2 is unchanged. (2) `v2_quasistatic_check.py`: averaging constant-rate p_L over a patch-wide Gaussian X predicts p_th = 1.172e-3 [1.144, 1.199] for ρ=1, τ_c→∞, against 1.166e-3 simulated at τ_c=200. Neither changes a locked verdict. |
 | 2026-12-03 | P7 audit | (this commit) | PASS WITH FIXES, all applied | Fresh-context verifier recomputed all 20 blind thresholds, all 20 Λ values and the 12 primary recovery points from the raw CSVs, and re-derived every verdict: no numerical mismatch. 1 blocking (version bump), 6 required (wording, citations, merge before publish) and 3 suggestions. New test: `decode_batch` given the true rates equals the oracle shot for shot (d = 3, 5). |
+| 2026-12-03 | Design note, editorial | (this commit) | Text only | Removed §7 and other references to material outside the library. No claim, grid or criterion changed. |
