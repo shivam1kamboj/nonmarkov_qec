@@ -6,6 +6,11 @@ varying only its temporal autocorrelation, we find the threshold is **invariant*
 time (`τ_c = 0.2 → 200` gate cycles). This is an *independent reproduction*, built from our own design notes before consulting the literature, of the regime that Kam et al. (2025) identify as 
 non-detrimental; their detrimental structures lie outside our v1 noise placement and define the Phase 2 roadmap.
 
+> **Correction (0.2.0).** This note describes v1's dephasing as acting on data gates with uncorrelated readout. It also
+> acts on ancillas, so X-ancilla outcomes already carry correlated errors. The result is *consistent with* the benign
+> class of Kam et al. (2025), not a reproduction of it. "Cycle" here means one circuit moment, not one QEC round. The
+> numbers are unchanged; see [`results_v2.md`](results_v2.md).
+
 ---
 
 ## 1. The controlled comparison
@@ -140,5 +145,4 @@ All results are produced by tested, type-checked, lint-clean code (`ruff`, `mypy
 
 1. J. F. Kam, S. Gicev, K. Modi, A. Southwell, M. Usman, "Detrimental non-Markovian errors for surface code memory," *Quantum Sci. Technol.* **10**, 035060 (2025). arXiv:2410.23779. Code: 
 github.com/jkfids/corrqec.
-2. Related: *Phys. Rev. A* **112**, 062419 (2025) — multiqubit correlated noise vs. thresholds.
-3. Related: arXiv:2506.15490 — symmetry-enhanced thresholds under correlated noise.
+2. Related: *Phys. Rev. A* **112**, 062419 (2025), arXiv:2506.15490 — multiqubit correlated noise vs. thresholds.

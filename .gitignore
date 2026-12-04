@@ -23,7 +23,8 @@ env/
 htmlcov/
 coverage.xml
 
-# Jupyter
+# Jupyter (notebooks are demo assets kept outside the repo; never committed)
+*.ipynb
 .ipynb_checkpoints/
 *.ipynb_checkpoints
 

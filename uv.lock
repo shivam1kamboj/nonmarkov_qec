@@ -1481,7 +1481,7 @@ wheels = [
 
 [[package]]
 name = "nonmarkov-qec"
-version = "0.1.0"
+version = "0.2.0"
 source = { editable = "." }
 dependencies = [
     { name = "matplotlib" },
@@ -1509,13 +1509,13 @@ requires-dist = [
     { name = "matplotlib", specifier = ">=3.8" },
     { name = "mypy", marker = "extra == 'dev'", specifier = ">=1.10" },
     { name = "numpy", specifier = ">=1.26" },
-    { name = "pymatching", specifier = ">=2.1" },
+    { name = "pymatching", specifier = ">=2.2.1" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=8.0" },
     { name = "pytest-cov", marker = "extra == 'dev'", specifier = ">=4.1" },
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.6" },
     { name = "scipy", specifier = ">=1.11" },
     { name = "seaborn", marker = "extra == 'notebook'", specifier = ">=0.13" },
-    { name = "stim", specifier = ">=1.13" },
+    { name = "stim", specifier = ">=1.15" },
 ]
 provides-extras = ["dev", "notebook"]
 

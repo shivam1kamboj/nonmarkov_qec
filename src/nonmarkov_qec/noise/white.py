@@ -99,3 +99,22 @@ class WhiteNoiseProcess:
         return rng.standard_normal(
             (n_trajectories, n_steps + 1)
         ) * self.sigma_total
+
+    def autocovariance(self, lags: NDArray[np.float64] | float) -> NDArray[np.float64]:
+        """Stationary autocovariance C(lag) = sigma_total^2 * [lag == 0].
+
+        Delta-correlated in discrete time. Added in v2 for the
+        correlation-aware decoder's prior (docs/v2_design_note.md section 3.1).
+
+        Parameters
+        ----------
+        lags
+            Integer-valued time lags in steps (scalar or array of any shape).
+
+        Returns
+        -------
+        ndarray
+            Same shape as ``np.asarray(lags)``.
+        """
+        lag = np.abs(np.asarray(lags, dtype=np.float64))
+        return np.where(lag == 0.0, self.sigma_total**2, 0.0).astype(np.float64)

@@ -6,9 +6,7 @@ Standard QEC threshold theorems assume Markovian (memoryless) noise. Real superc
 processes carry memory across gate cycles. `nonmarkov_qec` quantifies what that memory does to a surface-code logical error rate — by simulating the full **encode → correlated-noise → decode** 
 pipeline and comparing against a *statistically matched* Markovian baseline.
 
-> **Status — v1 complete.** The full pipeline and benchmarking harness are built and validated end to end: non-Markovian noise generator → Stim noise injection → parameterized surface code → MWPM 
-decoder → two-layer Monte-Carlo threshold sweep → bootstrap threshold extraction. **74 tests passing**, `ruff` + `mypy --strict` clean, CI green. The headline measurement — surface-code threshold 
-vs. noise correlation time — is done; see [**Results**](#results) and [`docs/results.md`](https://github.com/shivam1kamboj/nonmarkov_qec/blob/main/docs/results.md).
+> **Status: 0.2.0.** v1 (noise generator, injection, surface code, matching decoder, threshold harness) is unchanged. v2 adds correlated readout, two-qubit-gate and patch-wide noise, a correlation-aware decoder, and a device-calibration entry point. Results: [v1](https://github.com/shivam1kamboj/nonmarkov_qec/blob/main/docs/results.md), [v2](https://github.com/shivam1kamboj/nonmarkov_qec/blob/main/docs/results_v2.md).
 
 ## Why this is hard
 
@@ -31,10 +29,25 @@ The sum-of-OU generator is exercised separately in the fixed-band scans. Holding
 
 ![Threshold vs noise correlation time](https://raw.githubusercontent.com/shivam1kamboj/nonmarkov_qec/main/docs/figures/tau_c_sweep.png)
 
-This is a deliberate, defensible result, not a missing one. Using the same matched-marginal methodology, [Kam et al. (2025)](#related-work--attribution) show that *not all* temporal correlations are 
-detrimental — the damaging structures are specifically multi-time "streaky" correlations on **syndrome qubits** and **two-qubit gates**. v1 places correlation on **data-gate** dephasing, 
-**independent per qubit**, with **uncorrelated readout** — precisely their non-detrimental class. The flat `p_th(τ_c)` is a quantitative confirmation of that benign branch; the harmful structures 
-they identify are exactly what v1 does not yet model, and define the Phase 2 roadmap. Full methodology, tables, and the convexity/self-averaging argument: [`docs/results.md`](https://github.com/shivam1kamboj/nonmarkov_qec/blob/main/docs/results.md).
+This is *consistent with* the benign class identified by [Kam et al. (2025)](#related-work--attribution), who find that only some temporal correlations are harmful: "streaky" ones on **syndrome qubits** and **two-qubit gates**. v1 modulates gate dephasing **independently per qubit**, ancillas included, with a constant readout flip probability. Full methodology, tables, and the convexity/self-averaging argument: [`docs/results.md`](https://github.com/shivam1kamboj/nonmarkov_qec/blob/main/docs/results.md).
+
+### v2: correlated placements and a correlation-aware decoder
+
+v2 moves the correlation to readout, two-qubit gates and a component shared by the whole patch, still at matched marginals. Claims and grids were locked before the run; two of the four claims fail and are reported that way.
+
+| Noise | White threshold (×10⁻³) | `τ_c = 200` threshold (×10⁻³) |
+|---|---|---|
+| Correlated readout + two-qubit gates | 1.60 [1.54, 1.66] | 1.62 [1.55, 1.69] |
+| Same, half shared across the patch | 1.62 [1.57, 1.71] | 1.40 [1.12, 1.52] |
+| Same, fully shared across the patch | 1.53 [1.46, 1.62] | 1.17 [0.95, 1.26] |
+
+- **Correlated readout and gate rates alone do not move the threshold.** Noise shared across the patch does, as expected when the whole patch has one slowly drifting error rate.
+- **The correlation-aware decoder shows no measurable recovery.** Where the threshold drops most (fully shared noise), even a decoder given the true rates gains almost nothing. Where that knowledge does help, a single shot reveals too little of it.
+- This uses rate correlations, not the event "streaks" of Kam et al., so it does not contradict their result.
+
+![v2 thresholds vs correlation time](https://raw.githubusercontent.com/shivam1kamboj/nonmarkov_qec/main/docs/figures/v2/thresholds_vs_tau.png)
+
+Full write-up: [`docs/results_v2.md`](https://github.com/shivam1kamboj/nonmarkov_qec/blob/main/docs/results_v2.md).
 
 ## Pipeline
 
@@ -44,7 +57,7 @@ they identify are exactly what v1 does not yet model, and define the Phase 2 roa
   (1/f spectrum)          (time-varying p)        (Stim circuit)      (PyMatching)   (+ bootstrap CI)
 ```
 
-Each stage is an independent, separately-tested module. The decoder knows nothing about how the noise was generated; the noise generator knows nothing about the code. This separation is what makes 
+Each stage is an independent, separately-tested module. The standard decoder knows nothing about how the noise was generated; the noise generator knows nothing about the code. This separation is what makes 
 the library **calibratable to real hardware** (see [Roadmap](#roadmap)).
 
 ## What's built
@@ -53,7 +66,7 @@ the library **calibratable to real hardware** (see [Roadmap](#roadmap)).
 and the `τ_c→0` white limit). A `from_frequency_band` constructor places log-spaced OU components to synthesize a target 1/f spectrum; the reproduced PSD fits a slope of **−0.998**. A matched 
 `WhiteNoiseProcess` provides the Markovian arm through the identical interface.
 
-**Noise injection layer** — translates a sampled trajectory into a per-data-gate dephasing schedule, `p_q(k) = clip(p₀ + α·X_q(k), 0, 1)` with `α = m·p₀/σ`, applied as `Z_ERROR`. A reusable 
+**Noise injection layer** — translates a sampled trajectory into a per-gate dephasing schedule, `p_q(k) = clip(p₀ + α·X_q(k), 0, 1)` with `α = m·p₀/σ`, applied as `Z_ERROR`. A reusable 
 compiled-template path makes per-trajectory injection ~35× faster (one Stim parse vs. ~10³ Python appends), verified detector-error-model- and sample-identical to the reference path.
 
 **QEC codes** — bit-flip, phase-flip, Shor 9-qubit (decoder-free validation), and a **parameterized rotated surface code** for arbitrary odd distance, X-basis memory. Code distance is verified 
@@ -67,6 +80,8 @@ the noise *process*, `p_L = E_X[p_L(X)]`. Polymorphic over any noise process.
 
 **Threshold extraction** — `d=3`/`d=5` crossing-bracket with a parametric-bootstrap 95% CI (tested against synthetic crossings with known thresholds).
 
+**v2: placements, decoder ladder, device calibration** — `Placement` selects which rates are correlated and how much is shared across the patch. `run_point_v2` decodes the same syndromes with a blind, an oracle and a correlation-aware decoder. `from_device_calibration` builds the whole model from measured device parameters.
+
 **Engineering rigor** — every module is preceded by a reviewed markdown **design note** (`docs/`), typed under `mypy --strict`, linted with `ruff`, and covered by tests that assert *analytic 
 predictions*, not just smoke.
 
@@ -74,12 +89,12 @@ predictions*, not just smoke.
 
 ```
 src/nonmarkov_qec/
-├── noise/        OU, sum-of-OU, white baseline, injection layer
+├── noise/        OU, sum-of-OU, white baseline, injection layer, v2 placements
 ├── codes/        bit-flip, phase-flip, Shor, parameterized surface code
-├── decoders/     MWPM via PyMatching + Monte-Carlo LER estimator
-└── benchmarks/   two-layer MC sweep harness + threshold extraction
+├── decoders/     MWPM via PyMatching, oracle and correlation-aware decoders
+└── benchmarks/   two-layer MC harness, threshold extraction, device calibration
 docs/             design notes + results writeup + figures
-scripts/          scan drivers (coarse, fine, τ_c sweep)
+scripts/          scan drivers (v1 scans, v2_*.py)
 ```
 
 ## Install
@@ -145,7 +160,30 @@ for proc, name, seed in ((white, "markovian", 0), (ou, "sum_of_ou", 1)):
     print(f"{name:10s} p_th = {est.p_th:.4g}  95% CI [{est.ci_lo:.4g}, {est.ci_hi:.4g}]")
 ```
 
-Full sweeps that reproduce the figures: `scripts/fine_scan.py`, `scripts/tau_c_sweep.py`.
+Full sweeps that reproduce the v1 figures: `scripts/fine_scan.py`, `scripts/tau_c_sweep.py`.
+
+### From device parameters, with three decoders
+
+Give measured quantities in SI units, and compare the standard decoder, one that knows the true rates, and the correlation-aware one (about 10 s; the values are illustrative, not measurements):
+
+```python
+import nonmarkov_qec as nq
+
+device = nq.DeviceCalibration(
+    p_gate=1e-3, p_meas=1e-3, p_2q=1e-3,  # mean error probabilities
+    m=0.5,                                # relative fluctuation of those rates
+    tau_c=200e-6,                         # correlation time (s)
+    rho=0.5,                              # fraction shared across qubits
+    t_moment=1e-6,                        # duration of one gate layer (s)
+)
+model = nq.from_device_calibration(device)
+res = model.run_point(5, shots=4000, n_traj=30, seed=0,
+                      decoders=("blind", "oracle", "aware"))
+for name in res.decoders:
+    print(f"{name:7s} p_L = {res.rate(name):.2e} +/- {res.stderr(name):.1e}")
+```
+
+`DeviceCalibration.from_series` fits the rate, its fluctuation and its correlation time from a raw calibration time series.
 
 ## Roadmap
 
@@ -159,15 +197,11 @@ Full sweeps that reproduce the figures: `scripts/fine_scan.py`, `scripts/tau_c_s
 - [x] Two-layer Monte-Carlo harness + bootstrap threshold extraction
 - [x] Headline measurement: threshold vs. correlation time (Markovian vs. correlated)
 - [x] Technical write-up ([`docs/results.md`](https://github.com/shivam1kamboj/nonmarkov_qec/blob/main/docs/results.md))
+- [x] v2: correlated readout, two-qubit-gate and patch-wide noise placements
+- [x] v2: oracle and correlation-aware decoders, with paired statistics
+- [x] v2: device calibration entry point (`from_device_calibration`)
 
-### Phase 2 (next)
-
-The Phase 1 null localizes where the effect must live. Phase 2 targets the *detrimental* regime and a mitigation:
-
-- **Correlated noise on syndrome qubits and two-qubit gates**, plus spatial correlation across qubits — the structures Kam et al. find harmful — to reproduce threshold degradation.
-- **A correlation-aware decoder** that reweights the matching graph using the known noise spectrum, to test how much degradation is recoverable.
-- **Hardware calibration.** Because the model is parameterized by *measurable* quantities (correlation time, noise spectrum, per-gate rate), the same pipeline can be fit to a measured device 
-spectrum and used to predict that device's threshold — a hardware-facing extension requiring no change to the core machinery.
+Possible next steps, not scheduled: estimating slow drift across many shots, event-level "streaky" correlations as in Kam et al., a third code distance, and calibration to a measured device.
 
 ## Design philosophy
 
@@ -189,9 +223,6 @@ The v1 benchmark — surface-code logical error rates under non-Markovian (1/f) 
 > [DOI](https://doi.org/10.1088/2058-9565/adebab) ·
 > [code](https://github.com/jkfids/corrqec)
 
-This project is an **independent reproduction**: the noise generator, injection layer, and benchmarking harness were built from scratch before the author was aware of this paper. v1's measured 
-threshold *invariance* under matched-marginal, per-qubit-independent temporal dephasing is consistent with the non-detrimental regime they identify; their detrimental structures (syndrome-qubit and 
-two-qubit-gate "streaky" correlations) are the Phase 2 target. The contribution here is the **software** — a from-scratch, tested, documented toolkit (sum-of-OU 1/f generator + Stim injection + 
-matched-marginal two-layer Monte-Carlo harness + bootstrap threshold extraction) — not a new scientific finding.
+The noise generator, injection layer and benchmarking harness were built from scratch before the author was aware of this paper. Their correlations link error *events*; this library modulates error *rates*. v1's threshold invariance is consistent with their benign class, and v2's results do not contradict their detrimental ones. The contribution here is the **software**: a from-scratch, tested, documented toolkit, not a new scientific finding. The correlation-aware decoder is a single-shot variant of known adaptive reweighting methods, cited in [`docs/results_v2.md`](https://github.com/shivam1kamboj/nonmarkov_qec/blob/main/docs/results_v2.md).
 
-Related: *Phys. Rev. A* **112**, 062419 (2025); arXiv:2506.15490.
+Related: *Phys. Rev. A* **112**, 062419 (2025), arXiv:2506.15490.

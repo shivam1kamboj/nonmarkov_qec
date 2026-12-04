@@ -129,8 +129,10 @@ def run_point(
     process
         A noise process exposing
         ``.sample(n_steps, dt, n_trajectories, rng) -> (n_trajectories,
-        n_steps + 1)``. Its rows are interpreted as data qubits, its columns
-        (after dropping the index-0 stationary point) as cycles.
+        n_steps + 1)``. Its rows are interpreted as ALL physical qubits
+        (data and ancilla; ``n_trajectories = code.n_qubits``) and its columns
+        as circuit moments: ``n_steps = n_cycles - 1`` is requested and the
+        whole array is used, column 0 (a stationary draw) included.
     model
         Label stored in the result row ("markovian" / "sum_of_ou").
     distance
