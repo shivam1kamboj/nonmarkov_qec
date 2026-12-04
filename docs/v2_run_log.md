@@ -29,6 +29,11 @@ _None._
   clean venv: pymatching 2.2.1 / 2.2.2 / 2.3.0 with `stim==1.15.0` → 141/141 pass. Fix: raise the floor to
   `pymatching>=2.2.1` for 0.2.0 (no behaviour change; the dev env runs 2.4.0).
 
+- **F5 (design-note arithmetic).** The locked note calls the 5th point of `geomspace(0.55, 1.45, 9)` "multiplier 1.0
+  (nearest the white-D0 threshold)". Its multiplier is 0.893; the 6th point (1.008) is the nearest to 1.0. The analysis
+  uses the 5th point, as written. C3 is FAIL (NULL) under either reading (7 or 8 evaluable primary points, smallest
+  one-sided p = 0.022, none significant after Holm). The locked note is left unedited.
+
 ## Phase log
 
 | Date | Phase | Commit | Result | Notes |

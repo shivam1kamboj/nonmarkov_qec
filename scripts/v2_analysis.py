@@ -478,7 +478,7 @@ def figures(thr: dict[tuple[int, int, int, str], Threshold], rec_rows: list[dict
 
     # Fig 2: recovery fraction R at the C3 primary points.
     fig, axes = plt.subplots(1, 2, figsize=(10, 3.8), sharey=True)
-    for ax, (exp, title) in zip(axes, [(EXP_E12, "d=5, multiplier 1.0 (near threshold)"),
+    for ax, (exp, title) in zip(axes, [(EXP_E12, r"d=5, 5th grid point ($0.89\,\hat p_{th}$)"),
                                        (EXP_E3, r"d=5, $p_0^\Lambda$ (sub-threshold)")],
                                 strict=True):
         for k, cfg in enumerate(A_CONFIGS):

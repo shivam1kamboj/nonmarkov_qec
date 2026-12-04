@@ -6,6 +6,11 @@ varying only its temporal autocorrelation, we find the threshold is **invariant*
 time (`τ_c = 0.2 → 200` gate cycles). This is an *independent reproduction*, built from our own design notes before consulting the literature, of the regime that Kam et al. (2025) identify as 
 non-detrimental; their detrimental structures lie outside our v1 noise placement and define the Phase 2 roadmap.
 
+> **Correction (0.2.0).** This note describes v1's dephasing as acting on data gates with uncorrelated readout. It also
+> acts on ancillas, so X-ancilla outcomes already carry correlated errors. The result is *consistent with* the benign
+> class of Kam et al. (2025), not a reproduction of it. "Cycle" here means one circuit moment, not one QEC round. The
+> numbers are unchanged; see [`results_v2.md`](results_v2.md).
+
 ---
 
 ## 1. The controlled comparison

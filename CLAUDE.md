@@ -11,12 +11,12 @@ baseline. Built on Stim (stabilizer simulation) + PyMatching (MWPM decoder).
 
 A polished engineering / portfolio artifact, not a discovery. The v1 scientific
 result — matched-marginal surface-code threshold, 1/f vs. white, under a
-standard MWPM decoder — is NOT novel; it reproduces the non-detrimental regime
+standard MWPM decoder — is NOT novel; it is consistent with the benign class
 of Kam, Gicev, Modi, Southwell, Usman, "Detrimental non-Markovian errors for
 surface code memory," Quantum Sci. Technol. 10, 035060 (2025), arXiv:2410.23779.
-Cite it in README + write-up; never imply discovery. Honest framing: "a
-from-scratch, validated toolkit that reproduces the known threshold-(in)variance
-result end to end as its first demonstration." The artifact's value is the
+Cite it in README + write-up; never imply discovery. They correlate error
+*events*; this library modulates error *rates*, so never call v1 or v2 a
+reproduction of their model. The artifact's value is the
 SOFTWARE — no equivalent packaged library exists on PyPI: sum-of-OU generator +
 injection + matched-marginal two-layer-MC harness + tested threshold extractor,
 with tests / CI / docs.
@@ -35,17 +35,19 @@ for the surface code and decoder-free validation for the small codes; tested
 threshold extractor (crossing-bracket + parametric-bootstrap CI); threshold
 plots comparing Markovian vs. non-Markovian.
 
-**Out of scope (v1).** Novel research claims. Hardware experiments. Qudit codes.
+**Added in v2 (0.2.0).** Correlated readout (A1), coupler-driven two-qubit
+dephasing (A2), a patch-wide common mode (A3), oracle and correlation-aware
+decoders, `from_device_calibration`.
+
+**Out of scope.** Novel research claims. Hardware experiments. Qudit codes.
 Fault-tolerant gate construction (memory experiments only: encode -> noise ->
-decode). Any financial / Heston framing. Correlation-aware decoding,
-syndrome/two-qubit-gate correlation, spatial correlation across qubits — these
-are Phase 2; do NOT pull them into v1.
+decode). Any financial / Heston framing.
 
 ## Tech stack
 
-Python 3.13 in a .venv (3.12+ floor). Stim for stabilizer simulation. PyMatching
+Python 3.12+ in a .venv managed with uv. Stim for stabilizer simulation. PyMatching
 for surface-code decoding. NumPy / SciPy for SDE integration. Matplotlib for
-plots. pytest for testing. ruff + mypy strict for lint and types. GitHub Actions
+plots. pytest for testing. Floors: stim>=1.15, pymatching>=2.2.1. ruff + mypy strict for lint and types. GitHub Actions
 for CI. MIT license.
 
 ## Conventions
@@ -63,12 +65,32 @@ for CI. MIT license.
 - Public API lives under `src/nonmarkov_qec/`. The four subpackages are `noise`,
   `codes`, `decoders`, `benchmarks`.
 
-## Status — v1 COMPLETE; headline result shipped
+## Status: v1 shipped (0.1.0), v2 complete (0.2.0)
 
-HEAD = a2fbf15 (confirm with `git log --oneline -5`). All tests pass; ruff +
-mypy --strict + pytest clean, CI green. The full pipeline, the two-layer MC
-harness, the threshold extractor, AND the headline experiment all exist and are
-committed.
+Commit gate: `uv run ruff check src tests`, `uv run mypy src`,
+`uv run pytest -q -m "not slow"`.
+
+**v2 in one paragraph.** Claims were locked in `docs/v2_design_note.md` before
+the run. Results are in `docs/results_v2.md`, the record in
+`docs/v2_run_log.md`. C1 (headline config A12) and C3 FAIL; C2, C4 and the v1
+regression PASS. Correlated readout and gate rates alone do not move the
+threshold; noise shared across the patch lowers it. The correlation-aware
+decoder shows no measurable recovery. Do not soften these verdicts.
+
+**v2 modules.**
+- `noise/placement.py`: Placement, site templates, common-mode noise field.
+- `noise/sum_of_ou.py`: LorentzianSumProcess (PSD fit), beside SumOfOUProcess.
+- `decoders/correlation_aware.py`, `decoders/smoother.py`: SiteEdgeMap, oracle
+  (D1), CorrelationAwareDecoder (D2; sees only known statistics and that shot's
+  own syndrome).
+- `benchmarks/sweep_v2.py`, `paired.py`, `device.py`: run_point_v2, paired
+  statistics, from_device_calibration.
+- `scripts/v2_*.py`: drivers and analysis; data in `docs/figures/v2/`.
+
+**Units.** The harness clock is one circuit moment (TICK), not one QEC round; a
+d=5 patch is 37 moments. "Cycle" in the v1 notes below means moment.
+
+**v1 details** follow.
 
 **Noise generation** (validated, with plots):
 - `v0.1.0-ou-sampler` — OUProcess, Gillespie exact-update recursion.
@@ -112,16 +134,14 @@ constructors and the injection map, guaranteeing the matched marginal exactly
 g(p_0) = p_L^{d=5} - p_L^{d=3} by linear interpolation of the first sign change,
 with a parametric-bootstrap 95% CI (benchmarking.md section 5). Tested.
 
-**Headline experiment — RUN.** Result: matched-marginal, per-qubit-independent
-data-gate dephasing leaves the surface-code memory threshold INVARIANT under the
+**v1 headline experiment.** Result: matched-marginal, per-qubit-independent
+gate dephasing (ancillas included) leaves the surface-code memory threshold INVARIANT under the
 correlation-blind MWPM decoder, across three decades of tau_c (0.2 -> 200
 cycles). Per-band (tau in [0.5, 20] cycles): white p_th = 3.35e-3, 1/f
 p_th = 3.29e-3, heavily overlapping CIs (shift consistent with zero). tau_c
 sweep is flat with no trend; every OU point lies inside the white 95% band, and
-the tau_c -> 0 points agree with the white limit. This is an independent
-reproduction of the NON-detrimental regime of Kam et al. — their detrimental
-structures (streaky correlation on syndrome/ancilla qubits + two-qubit gates)
-lie outside v1's noise placement and define Phase 2. Full write-up:
+the tau_c -> 0 points agree with the white limit. This is consistent with
+the benign class of Kam et al. Full write-up:
 `docs/results.md`. README has a results section. Figures (DPI=300) in
 `docs/figures/` (fine_scan, tau_c_sweep, + matched-marginal overlays).
 
@@ -141,25 +161,11 @@ Design notes in docs/: noise_model.md, noise_generator.md, sum_of_ou.md,
 noise_injection.md, small_codes.md, surface_code.md, benchmarking.md,
 results.md.
 
-## Current focus: v1 ship is essentially done
+## Current focus
 
-v1 is complete: code, tests, CI, the write-up (docs/results.md), the README
-results section, the figures, and the blog / LinkedIn post are all done.
-Remaining v1 work is optional polish only, if requested. Do NOT begin Phase 2
-without an explicit go-ahead — it is a deliberate scope expansion, not a
-continuation of v1.
-
-## Phase 2 (do NOT start without a go-ahead)
-
-"Phase 2" and "v2" are the same thing; separable from v1. The bet: a
-**correlation-aware decoder** that reweights the matching graph from the known
-noise spectrum, tested against a *detrimental* noise placement (correlation on
-syndrome qubits + two-qubit gates, plus spatial correlation across qubits) — i.e.
-first reproduce threshold degradation, then measure how much an informed decoder
-recovers. Supporting figures in the same paper: p_th(tau_c) across the crossover,
-and sub-threshold p_L(d) suppression vs. tau_c. Hardware track (needs lab
-access): calibrate from_frequency_band to a measured device spectrum and predict
-that device's threshold — no change to the core machinery required.
+Nothing in progress after the 0.2.0 release. Do not start new scope without an
+explicit go-ahead. Candidates: estimating slow drift across shots, event-level
+"streaky" correlations (Kam et al.'s model), calibration to a measured device.
 
 ## Parked
 
@@ -168,8 +174,7 @@ Do not work on these now. Recorded so context isn't lost.
 - d=7 patch + full finite-size-scaling collapse (v1 uses the two-distance
   crossing-bracket; a collapse needs >= 3 distances).
 - v1.1 physics refinements (deferred in the design notes): quadratic /
-  pure-dephasing injection map p = (1-exp(-chi))/2; reset noise; spatial
-  correlation across qubits. None blocked the headline result.
+  pure-dephasing injection map p = (1-exp(-chi))/2; reset noise.
 - Sum-of-OU pedagogical notebook (separate Summer_2026 teaching track; build
   before a professor meeting if a notebook tour is wanted).
 

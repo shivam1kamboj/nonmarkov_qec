@@ -11,6 +11,11 @@ device-calibration entry point. The v1 public API is unchanged, and with the
 default placement and the blind decoder, v2 reproduces v1 output
 bit-identically for the same seed (tested). Results: `docs/results_v2.md`.
 
+### Results
+- Correlated readout and two-qubit-gate rates alone do not move the threshold; noise shared across the patch lowers it.
+- The correlation-aware decoder shows no measurable recovery over the standard one. Claims C1 (headline
+  configuration) and C3 fail; C2, C4 and the v1 regression pass.
+
 ### Added
 - **Noise placements** (`nonmarkov_qec.noise.placement`): `Placement`
   (A1 modulated ancilla readout, A2 coupler-driven two-qubit dephasing, A3
@@ -39,7 +44,8 @@ bit-identically for the same seed (tested). Results: `docs/results_v2.md`.
   `from_device_calibration` → `NoiseModelConfig.run_point`; re-exported at
   the top level (`nonmarkov_qec.from_device_calibration`).
 - Production drivers `scripts/v2_pilot.py`, `scripts/v2_production.py`,
-  `scripts/v2_analysis.py`; raw and summary CSVs and figures in
+  `scripts/v2_analysis.py`, and the post-hoc `scripts/v2_null_diagnostic.py` and
+  `scripts/v2_quasistatic_check.py`; raw and summary CSVs and figures in
   `docs/figures/v2/`.
 - Design note `docs/v2_design_note.md` (claims and grids locked before any
   production run) and run log `docs/v2_run_log.md`.
