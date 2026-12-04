@@ -462,9 +462,17 @@ def figures(thr: dict[tuple[int, int, int, str], Threshold], rec_rows: list[dict
         ax.set_title(CFG_LABEL[cfg])
         ax.set_xlabel(r"$\tau_c$ (moments)")
     axes[0].set_ylabel(r"$p_\mathrm{th}$ ($\times10^{-3}$)")
-    axes[0].legend(fontsize=7, loc="lower left")
+    qs_path = OUT / "quasistatic_check.csv"
+    if qs_path.exists():
+        # Post-hoc quasi-static prediction (scripts/v2_quasistatic_check.py).
+        with qs_path.open(newline="") as fh:
+            qs = {r["limit"]: float(r["p_th"]) for r in csv.DictReader(fh)}
+        axes[3].axhline(qs["quasi_static_rho1"] * 1e3, color="k", lw=1, ls=":",
+                        label=r"quasi-static prediction ($\rho=1$, post hoc)")
+    handles, labels = axes[3].get_legend_handles_labels()
+    fig.legend(handles, labels, fontsize=8, ncol=5, loc="lower center")
     fig.suptitle("Matched-marginal thresholds vs correlation time (d=3/5 crossing, 95% CI)")
-    fig.tight_layout()
+    fig.tight_layout(rect=(0, 0.07, 1, 1))
     fig.savefig(OUT / "thresholds_vs_tau.png", dpi=DPI)
     plt.close(fig)
 
@@ -505,6 +513,7 @@ def figures(thr: dict[tuple[int, int, int, str], Threshold], rec_rows: list[dict
                     and r["decoder"] == dec and r["arm"] != "white"]
             rows.sort(key=lambda r: float(r["tau_c"]))  # type: ignore[arg-type]
             x = np.array([float(r["tau_c"]) for r in rows])  # type: ignore[arg-type]
+            x = x * {"blind": 1.0, "oracle": 1.12, "aware": 0.89}[dec]
             y = np.array([float(r["Lambda"]) for r in rows])  # type: ignore[arg-type]
             lo = np.array([float(r["ci_lo"]) for r in rows])  # type: ignore[arg-type]
             hi = np.array([float(r["ci_hi"]) for r in rows])  # type: ignore[arg-type]
@@ -533,14 +542,17 @@ def figures(thr: dict[tuple[int, int, int, str], Threshold], rec_rows: list[dict
                              and p.arm == arm and p.distance == d), key=lambda p: p.p_0)
                 pp = [p for p in pp if p.rate(dec) > 0]
                 ax.errorbar([p.p_0 * 1e3 for p in pp], [p.rate(dec) for p in pp],
-                            yerr=[p.stderr(dec) for p in pp], fmt="o" + ls, ms=3, capsize=2,
+                            markerfacecolor="none", markersize={"blind": 8}.get(dec, 4),
+                            yerr=[p.stderr(dec) for p in pp], fmt="o" + ls, capsize=2,
                             color=COLORS[dec], label=f"{DLABEL[dec]}, d={d}")
         ax.set_xscale("log")
         ax.set_yscale("log")
+        ax.set_xticks([0.9, 1.2, 1.6, 2.2], labels=["0.9", "1.2", "1.6", "2.2"])
+        ax.set_xticks([], minor=True)
         ax.set_title(f"A12, {arm_label(arm)}")
         ax.set_xlabel(r"$p_0$ ($\times10^{-3}$)")
     axes[0].set_ylabel(r"$p_L$")
-    axes[0].legend(fontsize=6, ncol=2)
+    axes[0].legend(fontsize=6, ncol=2, handlelength=4)
     fig.tight_layout()
     fig.savefig(OUT / "curves_A12.png", dpi=DPI)
     plt.close(fig)
