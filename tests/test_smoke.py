@@ -8,6 +8,12 @@ def test_version_is_set() -> None:
     assert nonmarkov_qec.__version__.count(".") >= 1
 
 
+def test_version_matches_distribution() -> None:
+    from importlib.metadata import version
+
+    assert nonmarkov_qec.__version__ == version("nonmarkov_qec")
+
+
 def test_subpackages_importable() -> None:
     from importlib import import_module
 

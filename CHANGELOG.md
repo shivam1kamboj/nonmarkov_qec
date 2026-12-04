@@ -4,15 +4,16 @@ All notable changes to `nonmarkov_qec`. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [SemVer](https://semver.org/).
 
-## [0.2.0] — unreleased
+## [0.2.0] — 2026-12-03
 
-v2: detrimental matched-marginal noise placements, a decoder ladder, and a
+v2: correlated matched-marginal noise placements, a decoder ladder, and a
 device-calibration entry point. The v1 public API is unchanged, and with the
 default placement and the blind decoder, v2 reproduces v1 output
 bit-identically for the same seed (tested). Results: `docs/results_v2.md`.
 
 ### Results
-- Correlated readout and two-qubit-gate rates alone do not move the threshold; noise shared across the patch lowers it.
+- Correlated readout and two-qubit-gate rates alone do not move the threshold; noise shared across the patch lowers it
+  (not a new effect; see Kam et al., arXiv:2410.23779, and `docs/results_v2.md`).
 - The correlation-aware decoder shows no measurable recovery over the standard one. Claims C1 (headline
   configuration) and C3 fail; C2, C4 and the v1 regression pass.
 
