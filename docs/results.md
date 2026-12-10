@@ -3,7 +3,7 @@
 **Summary.** This note reports the v1 headline result of `nonmarkov_qec`: a measurement of the rotated surface-code memory threshold under 1/f-type (sum-of-Ornstein–Uhlenbeck) dephasing, compared 
 against a *statistically matched* Markovian (white) baseline, as a function of the noise correlation time `τ_c`. Holding the marginal per-cycle error process identical across the two arms and 
 varying only its temporal autocorrelation, we find the threshold is **invariant** — the 1/f and white thresholds coincide within bootstrap confidence intervals across three decades of correlation 
-time (`τ_c = 0.2 → 200` gate cycles). This is an *independent reproduction*, built from our own design notes before consulting the literature, of the regime that Kam et al. (2025) identify as 
+time (`τ_c = 0.2 → 200` gate cycles). Built from our own design notes before consulting the literature, this result is *consistent with* the regime that Kam et al. (2025) identify as 
 non-detrimental; their detrimental structures lie outside our v1 noise placement and define the Phase 2 roadmap.
 
 > **Correction (0.2.0).** This note describes v1's dephasing as acting on data gates with uncorrelated readout. It also
